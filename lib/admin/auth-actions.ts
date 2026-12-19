@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import type { AdminActionState } from "@/lib/admin/types";
 import { adminLoginSchema, firstFieldErrors } from "@/lib/admin/validation";
 import { createClient } from "@/lib/supabase/server";
+import { notifyStoreChange } from "@/lib/telegram/activity";
 
 function readString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -85,6 +86,13 @@ export async function loginAction(
       message: "تعذر تسجيل الدخول حالياً. يرجى المحاولة مرة أخرى.",
     };
   }
+
+  await notifyStoreChange({
+    icon: "🔐",
+    title: "تسجيل دخول إلى لوحة التحكم",
+    source: "admin",
+    details: [{ label: "البريد الإلكتروني", value: parsed.data.email }],
+  });
 
   redirect("/admin");
 }

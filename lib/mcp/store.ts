@@ -14,6 +14,10 @@ import {
   type AdminSettings,
 } from "@/lib/admin/queries";
 import { PRODUCT_IMAGE_UPLOAD } from "@/lib/admin/validation";
+import {
+  GARMENT_TYPE_LABELS,
+  PRODUCT_KIND_LABELS,
+} from "@/lib/catalog/constants";
 import { productImageUrl } from "@/lib/catalog/images";
 import type { ApparelSize, GarmentType, ProductKind } from "@/lib/catalog/types";
 import { normalizeHex } from "@/lib/color";
@@ -36,6 +40,11 @@ import {
   type PaymentStatus,
 } from "@/lib/orders/labels";
 import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  formatUsdCents,
+  formatUsdCentsOrNone,
+  notifyStoreChange,
+} from "@/lib/telegram/activity";
 import type { Enums, Tables, TablesInsert, TablesUpdate } from "@/types/database";
 
 /* ------------------------------------------------------------------ */
@@ -74,6 +83,27 @@ function clampLimit(value: number | undefined, fallback: number, max: number): n
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const CONTACT_STATUS_LABELS: Record<Enums<"contact_status">, string> = {
+  new: "جديدة",
+  read: "مقروءة",
+  archived: "مؤرشفة",
+};
+
+type AdminSupabase = ReturnType<typeof createAdminClient>;
+
+/** Load a product's title for Telegram change notifications. */
+async function loadProductTitle(
+  supabase: AdminSupabase,
+  productId: string,
+): Promise<string> {
+  const { data } = await supabase
+    .from("products")
+    .select("title")
+    .eq("id", productId)
+    .maybeSingle();
+  return data?.title ?? "منتج";
+}
 
 /* ------------------------------------------------------------------ */
 /* Serializers                                                         */
@@ -634,6 +664,18 @@ export async function createProduct(input: CreateProductInput) {
   }
   if (!data) throw new Error("Failed to create the product. Please try again.");
 
+  await notifyStoreChange({
+    icon: "➕",
+    title: "تمت إضافة منتج جديد",
+    source: "mcp",
+    details: [
+      { label: "المنتج", value: data.title },
+      { label: "الرابط", value: data.slug },
+      { label: "السعر", value: formatUsdCents(data.base_price) },
+      { label: "الحالة", value: data.is_active ? "نشط" : "غير نشط" },
+    ],
+  });
+
   revalidateCatalog(data.id);
   return {
     product: mapProductRow(data),
@@ -692,6 +734,13 @@ export async function updateProduct(input: UpdateProductInput) {
   }
 
   const supabase = createAdminClient();
+  const { data: existingRows } = await supabase
+    .from("products")
+    .select("*")
+    .eq("id", productId)
+    .maybeSingle();
+  const before = existingRows ?? null;
+
   const { data, error } = await supabase
     .from("products")
     .update(patch)
@@ -719,6 +768,87 @@ export async function updateProduct(input: UpdateProductInput) {
   if (!updated) {
     throw new Error(`Product not found (id: ${productId}).`);
   }
+
+  const productChanges: string[] = [];
+  if (before) {
+    if (before.title !== updated.title) {
+      productChanges.push(`• الاسم: ${before.title} → ${updated.title}`);
+    }
+    if (before.slug !== updated.slug) {
+      productChanges.push(`• الرابط: ${before.slug} → ${updated.slug}`);
+    }
+    if (before.kind !== updated.kind) {
+      productChanges.push(
+        `• النوع: ${PRODUCT_KIND_LABELS[before.kind]} → ${PRODUCT_KIND_LABELS[updated.kind]}`,
+      );
+    }
+    if (before.garment_type !== updated.garment_type) {
+      productChanges.push(
+        `• القطعة: ${GARMENT_TYPE_LABELS[before.garment_type]} → ${GARMENT_TYPE_LABELS[updated.garment_type]}`,
+      );
+    }
+    if ((before.category_id ?? null) !== (updated.category_id ?? null)) {
+      productChanges.push("• التصنيف: تم التحديث");
+    }
+    if ((before.description ?? null) !== (updated.description ?? null)) {
+      productChanges.push("• الوصف: تم التحديث");
+    }
+    if (before.base_price !== updated.base_price) {
+      productChanges.push(
+        `• السعر: ${formatUsdCents(before.base_price)} → ${formatUsdCents(updated.base_price)}`,
+      );
+    }
+    if (
+      (before.compare_at_price ?? null) !==
+      (updated.compare_at_price ?? null)
+    ) {
+      productChanges.push(
+        `• السعر قبل الخصم: ${formatUsdCentsOrNone(before.compare_at_price)} → ${formatUsdCentsOrNone(updated.compare_at_price)}`,
+      );
+    }
+    if (
+      (before.print_file_path ?? null) !== (updated.print_file_path ?? null)
+    ) {
+      productChanges.push("• ملف الطباعة: تم التحديث");
+    }
+    const beforeTags = before.tags ?? [];
+    const updatedTags = updated.tags ?? [];
+    if (
+      beforeTags.length !== updatedTags.length ||
+      beforeTags.some((tag, index) => tag !== updatedTags[index])
+    ) {
+      productChanges.push(
+        `• الوسوم: ${beforeTags.join("، ") || "—"} → ${updatedTags.join("، ") || "—"}`,
+      );
+    }
+    if (before.is_active !== updated.is_active) {
+      productChanges.push(
+        `• الحالة: ${before.is_active ? "نشط" : "غير نشط"} → ${updated.is_active ? "نشط" : "غير نشط"}`,
+      );
+    }
+    if (before.is_featured !== updated.is_featured) {
+      productChanges.push(
+        `• مميز: ${before.is_featured ? "نعم" : "لا"} → ${updated.is_featured ? "نعم" : "لا"}`,
+      );
+    }
+  }
+  if (productChanges.length === 0) {
+    productChanges.push("• تم حفظ بيانات المنتج (بدون تغييرات).");
+  }
+  await notifyStoreChange({
+    icon: "✏️",
+    title: "تم تعديل منتج",
+    source: "mcp",
+    details: [
+      { label: "المنتج", value: updated.title },
+      { label: "السعر", value: formatUsdCents(updated.base_price) },
+      {
+        label: "الحالة",
+        value: updated.is_active ? "نشط" : "غير نشط",
+      },
+    ],
+    lines: productChanges,
+  });
 
   revalidateCatalog(productId);
   return { product: mapProductRow(updated), message: "Product updated." };
@@ -772,6 +902,18 @@ export async function addProductColor(input: AddProductColorInput) {
     fail("add product colour", error, "Failed to add the product colour. Please try again.");
   }
   if (!data) throw new Error("Failed to add the product colour. Please try again.");
+
+  const productTitle = await loadProductTitle(supabase, productId);
+  await notifyStoreChange({
+    icon: "🎨",
+    title: "تمت إضافة لون لمنتج",
+    source: "mcp",
+    details: [
+      { label: "المنتج", value: productTitle },
+      { label: "اللون", value: `${data.name} (${data.hex_code})` },
+      { label: "الحالة", value: data.is_active ? "نشط" : "غير نشط" },
+    ],
+  });
 
   revalidateCatalog(productId);
   return {
@@ -835,10 +977,31 @@ export async function addVariant(input: AddVariantInput) {
     supabase.from("product_colors").select("*").eq("id", colorId).maybeSingle(),
     supabase
       .from("products")
-      .select("base_price")
+      .select("title, base_price")
       .eq("id", productId)
       .maybeSingle(),
   ]);
+
+  await notifyStoreChange({
+    icon: "➕",
+    title: "تمت إضافة متغير لمنتج",
+    source: "mcp",
+    details: [
+      { label: "المنتج", value: productRes.data?.title ?? "منتج" },
+      { label: "اللون", value: colorRes.data?.name ?? "لون" },
+      { label: "المقاس", value: data.size },
+      { label: "المخزون", value: String(data.stock_quantity) },
+      ...(data.price_override !== null
+        ? [
+            {
+              label: "السعر الخاص",
+              value: formatUsdCents(data.price_override),
+            },
+          ]
+        : []),
+      { label: "الحالة", value: data.is_active ? "نشط" : "متوقف" },
+    ],
+  });
 
   revalidateCatalog(productId);
   return {
@@ -913,10 +1076,43 @@ export async function updateVariant(input: UpdateVariantInput) {
       .maybeSingle(),
     supabase
       .from("products")
-      .select("base_price")
+      .select("title, base_price")
       .eq("id", data.product_id)
       .maybeSingle(),
   ]);
+
+  const variantChanges: string[] = [];
+  if (existing.stock_quantity !== data.stock_quantity) {
+    variantChanges.push(
+      `• المخزون: ${existing.stock_quantity} → ${data.stock_quantity}`,
+    );
+  }
+  if ((existing.price_override ?? null) !== (data.price_override ?? null)) {
+    variantChanges.push(
+      `• السعر الخاص: ${formatUsdCentsOrNone(existing.price_override)} → ${formatUsdCentsOrNone(data.price_override)}`,
+    );
+  }
+  if ((existing.sku ?? null) !== (data.sku ?? null)) {
+    variantChanges.push(`• SKU: ${existing.sku ?? "—"} → ${data.sku ?? "—"}`);
+  }
+  if (existing.is_active !== data.is_active) {
+    variantChanges.push(
+      `• الحالة: ${existing.is_active ? "نشط" : "متوقف"} → ${data.is_active ? "نشط" : "متوقف"}`,
+    );
+  }
+  if (variantChanges.length > 0) {
+    await notifyStoreChange({
+      icon: "📦",
+      title: "تم تعديل متغير منتج",
+      source: "mcp",
+      details: [
+        { label: "المنتج", value: productRes.data?.title ?? "منتج" },
+        { label: "اللون", value: colorRes.data?.name ?? "لون" },
+        { label: "المقاس", value: data.size },
+      ],
+      lines: variantChanges,
+    });
+  }
 
   revalidateCatalog(data.product_id);
   return {
@@ -943,7 +1139,7 @@ export async function addProductImage(input: AddProductImageInput) {
 
   const { data: product, error: productError } = await supabase
     .from("products")
-    .select("id")
+    .select("id, title")
     .eq("id", productId)
     .maybeSingle();
   if (productError) fail("find product", productError);
@@ -988,6 +1184,16 @@ export async function addProductImage(input: AddProductImageInput) {
     }
     throw new Error("Failed to save the image record. Please try again.");
   }
+
+  await notifyStoreChange({
+    icon: "🖼",
+    title: "تمت إضافة صورة لمنتج",
+    source: "mcp",
+    details: [
+      { label: "المنتج", value: product.title },
+      ...(image.alt ? [{ label: "الوصف", value: image.alt }] : []),
+    ],
+  });
 
   revalidateCatalog(productId);
   return {
@@ -1042,6 +1248,14 @@ export async function deleteProductImage(input: { image_id: string }) {
       storageRemoved = true;
     }
   }
+
+  const productTitle = await loadProductTitle(supabase, image.product_id);
+  await notifyStoreChange({
+    icon: "🗑",
+    title: "تم حذف صورة من منتج",
+    source: "mcp",
+    details: [{ label: "المنتج", value: productTitle }],
+  });
 
   revalidateCatalog(image.product_id);
   return {
@@ -1120,6 +1334,33 @@ export async function updateOrder(input: UpdateOrderInput) {
   }
   const updated = updatedRows?.[0];
   if (!updated) throw new Error(`Order not found (id: ${order.id}).`);
+
+  const orderChanges: string[] = [];
+  if (order.status !== updated.status) {
+    orderChanges.push(
+      `• الحالة: ${ORDER_STATUS_LABELS[order.status]} → ${ORDER_STATUS_LABELS[updated.status]}`,
+    );
+  }
+  if (order.payment_status !== updated.payment_status) {
+    orderChanges.push(
+      `• الدفع: ${PAYMENT_STATUS_LABELS[order.payment_status]} → ${PAYMENT_STATUS_LABELS[updated.payment_status]}`,
+    );
+  }
+  if ((order.admin_notes ?? null) !== (updated.admin_notes ?? null)) {
+    orderChanges.push("• الملاحظات الداخلية: تم التحديث");
+  }
+  if (orderChanges.length > 0) {
+    await notifyStoreChange({
+      icon: "📦",
+      title: "تم تحديث طلب",
+      source: "mcp",
+      details: [
+        { label: "الطلب", value: updated.order_number },
+        { label: "العميل", value: updated.customer_name },
+      ],
+      lines: orderChanges,
+    });
+  }
 
   revalidateAdminPaths(["/admin", "/admin/orders", `/admin/orders/${order.id}`]);
   return {
@@ -1249,6 +1490,61 @@ export async function updateSettings(input: UpdateSettingsInput) {
   }
   if (!data) throw new Error("Store settings row not found.");
 
+  const formatSettingText = (value: string | null): string =>
+    value && value.length > 0 ? value : "—";
+  const settingsChanges: string[] = [];
+  if (existing.store_name !== next.store_name) {
+    settingsChanges.push(
+      `• اسم المتجر: ${existing.store_name} → ${next.store_name}`,
+    );
+  }
+  if (Number(existing.syp_exchange_rate) !== next.syp_exchange_rate) {
+    settingsChanges.push(
+      `• سعر الصرف: ${Number(existing.syp_exchange_rate)} → ${next.syp_exchange_rate}`,
+    );
+  }
+  if (existing.shipping_fee !== next.shipping_fee) {
+    settingsChanges.push(
+      `• رسوم التوصيل: ${formatUsdCents(existing.shipping_fee)} → ${formatUsdCents(next.shipping_fee)}`,
+    );
+  }
+  if (
+    (existing.free_shipping_threshold ?? null) !==
+    next.free_shipping_threshold
+  ) {
+    settingsChanges.push(
+      `• حد التوصيل المجاني: ${formatUsdCentsOrNone(existing.free_shipping_threshold)} → ${formatUsdCentsOrNone(next.free_shipping_threshold)}`,
+    );
+  }
+  if (existing.cod_enabled !== next.cod_enabled) {
+    settingsChanges.push(
+      `• الدفع عند الاستلام: ${existing.cod_enabled ? "مفعّل" : "معطّل"} → ${next.cod_enabled ? "مفعّل" : "معطّل"}`,
+    );
+  }
+  if ((existing.whatsapp_number ?? null) !== next.whatsapp_number) {
+    settingsChanges.push(
+      `• واتساب: ${formatSettingText(existing.whatsapp_number)} → ${formatSettingText(next.whatsapp_number)}`,
+    );
+  }
+  if ((existing.contact_email ?? null) !== next.contact_email) {
+    settingsChanges.push(
+      `• البريد الإلكتروني: ${formatSettingText(existing.contact_email)} → ${formatSettingText(next.contact_email)}`,
+    );
+  }
+  if ((existing.contact_phone ?? null) !== next.contact_phone) {
+    settingsChanges.push(
+      `• رقم التواصل: ${formatSettingText(existing.contact_phone)} → ${formatSettingText(next.contact_phone)}`,
+    );
+  }
+  if (settingsChanges.length > 0) {
+    await notifyStoreChange({
+      icon: "⚙️",
+      title: "تم تحديث إعدادات المتجر",
+      source: "mcp",
+      lines: settingsChanges,
+    });
+  }
+
   revalidateCatalog();
   revalidateAdminPaths(["/admin/settings"]);
   return {
@@ -1267,6 +1563,18 @@ export async function updateContactMessage(input: {
 }) {
   const messageId = requireUuid(input.message_id, "message_id");
   const supabase = createAdminClient();
+
+  const { data: existingRows, error: loadError } = await supabase
+    .from("contact_messages")
+    .select("status")
+    .eq("id", messageId)
+    .maybeSingle();
+  if (loadError) fail("load contact message", loadError);
+  if (!existingRows) {
+    throw new Error(`Contact message not found (id: ${messageId}).`);
+  }
+  const previousStatus = existingRows.status;
+
   const { data, error } = await supabase
     .from("contact_messages")
     .update({ status: input.status })
@@ -1282,6 +1590,21 @@ export async function updateContactMessage(input: {
   const message = data?.[0];
   if (!message) {
     throw new Error(`Contact message not found (id: ${messageId}).`);
+  }
+
+  if (previousStatus !== message.status) {
+    await notifyStoreChange({
+      icon: "✉️",
+      title: "تم تحديث حالة رسالة تواصل",
+      source: "mcp",
+      details: [
+        { label: "المرسل", value: message.name },
+        ...(message.subject ? [{ label: "الموضوع", value: message.subject }] : []),
+      ],
+      lines: [
+        `• الحالة: ${CONTACT_STATUS_LABELS[previousStatus]} → ${CONTACT_STATUS_LABELS[message.status]}`,
+      ],
+    });
   }
 
   revalidateAdminPaths(["/admin"]);

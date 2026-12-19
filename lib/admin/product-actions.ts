@@ -21,8 +21,17 @@ import {
 } from "@/lib/admin/validation";
 import type { ApparelSize } from "@/lib/catalog/types";
 import { CATALOG_CACHE_TAG } from "@/lib/catalog/queries";
+import {
+  GARMENT_TYPE_LABELS,
+  PRODUCT_KIND_LABELS,
+} from "@/lib/catalog/constants";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { TablesInsert, TablesUpdate } from "@/types/database";
+import {
+  formatUsdCents,
+  formatUsdCentsOrNone,
+  notifyStoreChange,
+} from "@/lib/telegram/activity";
+import type { Tables, TablesInsert, TablesUpdate } from "@/types/database";
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -150,6 +159,21 @@ function revalidateCatalog(productId?: string): void {
   revalidatePath("/product/[slug]", "page");
 }
 
+type AdminSupabase = ReturnType<typeof createAdminClient>;
+
+/** Load a product's title for Telegram change notifications. */
+async function loadProductTitle(
+  supabase: AdminSupabase,
+  productId: string,
+): Promise<string> {
+  const { data } = await supabase
+    .from("products")
+    .select("title")
+    .eq("id", productId)
+    .maybeSingle();
+  return data?.title ?? "منتج";
+}
+
 /* ------------------------------------------------------------------ */
 /* Products                                                            */
 /* ------------------------------------------------------------------ */
@@ -238,6 +262,18 @@ export async function createProductAction(
     return { status: "error", message: GENERIC_ERROR };
   }
 
+  await notifyStoreChange({
+    icon: "➕",
+    title: "تمت إضافة منتج جديد",
+    source: "admin",
+    details: [
+      { label: "المنتج", value: parsed.data.title },
+      { label: "الرابط", value: parsed.data.slug },
+      { label: "السعر", value: formatUsdCents(parsed.data.base_price) },
+      { label: "الحالة", value: parsed.data.is_active ? "نشط" : "غير نشط" },
+    ],
+  });
+
   revalidateCatalog(createdId);
   redirect(`/admin/products/${createdId}?created=1`);
 }
@@ -280,8 +316,33 @@ export async function updateProductAction(
     };
   }
 
+  let previousProduct: Pick<
+    Tables<"products">,
+    | "title"
+    | "slug"
+    | "kind"
+    | "garment_type"
+    | "category_id"
+    | "description"
+    | "base_price"
+    | "compare_at_price"
+    | "print_file_path"
+    | "tags"
+    | "is_active"
+    | "is_featured"
+  > | null = null;
+
   try {
     const supabase = createAdminClient();
+    const { data: existingProduct } = await supabase
+      .from("products")
+      .select(
+        "title, slug, kind, garment_type, category_id, description, base_price, compare_at_price, print_file_path, tags, is_active, is_featured",
+      )
+      .eq("id", productId)
+      .maybeSingle();
+    previousProduct = existingProduct ?? null;
+
     const payload: TablesUpdate<"products"> = { ...parsed.data };
     const { data, error } = await supabase
       .from("products")
@@ -329,6 +390,94 @@ export async function updateProductAction(
     return { status: "error", message: GENERIC_ERROR };
   }
 
+  const nextProduct = parsed.data;
+  const productChanges: string[] = [];
+  const sameTags = (a: string[] | null, b: string[]): boolean => {
+    const left = a ?? [];
+    return (
+      left.length === b.length && left.every((tag, index) => tag === b[index])
+    );
+  };
+  if (previousProduct) {
+    if (previousProduct.title !== nextProduct.title) {
+      productChanges.push(
+        `• الاسم: ${previousProduct.title} → ${nextProduct.title}`,
+      );
+    }
+    if (previousProduct.slug !== nextProduct.slug) {
+      productChanges.push(
+        `• الرابط: ${previousProduct.slug} → ${nextProduct.slug}`,
+      );
+    }
+    if (previousProduct.kind !== nextProduct.kind) {
+      productChanges.push(
+        `• النوع: ${PRODUCT_KIND_LABELS[previousProduct.kind]} → ${PRODUCT_KIND_LABELS[nextProduct.kind]}`,
+      );
+    }
+    if (previousProduct.garment_type !== nextProduct.garment_type) {
+      productChanges.push(
+        `• القطعة: ${GARMENT_TYPE_LABELS[previousProduct.garment_type]} → ${GARMENT_TYPE_LABELS[nextProduct.garment_type]}`,
+      );
+    }
+    if ((previousProduct.category_id ?? null) !== nextProduct.category_id) {
+      productChanges.push("• التصنيف: تم التحديث");
+    }
+    if ((previousProduct.description ?? null) !== nextProduct.description) {
+      productChanges.push("• الوصف: تم التحديث");
+    }
+    if (previousProduct.base_price !== nextProduct.base_price) {
+      productChanges.push(
+        `• السعر: ${formatUsdCents(previousProduct.base_price)} → ${formatUsdCents(nextProduct.base_price)}`,
+      );
+    }
+    if (
+      (previousProduct.compare_at_price ?? null) !==
+      nextProduct.compare_at_price
+    ) {
+      productChanges.push(
+        `• السعر قبل الخصم: ${formatUsdCentsOrNone(previousProduct.compare_at_price)} → ${formatUsdCentsOrNone(nextProduct.compare_at_price)}`,
+      );
+    }
+    if (
+      (previousProduct.print_file_path ?? null) !==
+      nextProduct.print_file_path
+    ) {
+      productChanges.push("• ملف الطباعة: تم التحديث");
+    }
+    if (!sameTags(previousProduct.tags, nextProduct.tags)) {
+      productChanges.push(
+        `• الوسوم: ${(previousProduct.tags ?? []).join("، ") || "—"} → ${nextProduct.tags.join("، ") || "—"}`,
+      );
+    }
+    if (previousProduct.is_active !== nextProduct.is_active) {
+      productChanges.push(
+        `• الحالة: ${previousProduct.is_active ? "نشط" : "غير نشط"} → ${nextProduct.is_active ? "نشط" : "غير نشط"}`,
+      );
+    }
+    if (previousProduct.is_featured !== nextProduct.is_featured) {
+      productChanges.push(
+        `• مميز: ${previousProduct.is_featured ? "نعم" : "لا"} → ${nextProduct.is_featured ? "نعم" : "لا"}`,
+      );
+    }
+  }
+  await notifyStoreChange({
+    icon: "✏️",
+    title: "تم تعديل منتج",
+    source: "admin",
+    details: [
+      { label: "المنتج", value: nextProduct.title },
+      { label: "السعر", value: formatUsdCents(nextProduct.base_price) },
+      {
+        label: "الحالة",
+        value: nextProduct.is_active ? "نشط" : "غير نشط",
+      },
+    ],
+    lines:
+      productChanges.length > 0
+        ? productChanges
+        : ["تم حفظ بيانات المنتج (بدون تغييرات)."],
+  });
+
   revalidateCatalog(productId);
   return { status: "success", message: "تم حفظ بيانات المنتج بنجاح." };
 }
@@ -349,9 +498,11 @@ export async function deleteProductAction(
   }
 
   let imagePathsToRemove: string[] = [];
+  let productTitle = "منتج";
 
   try {
     const supabase = createAdminClient();
+    productTitle = await loadProductTitle(supabase, productId);
     const { data: imageRows } = await supabase
       .from("product_images")
       .select("storage_path")
@@ -409,6 +560,13 @@ export async function deleteProductAction(
     };
   }
 
+  await notifyStoreChange({
+    icon: "🗑",
+    title: "تم حذف منتج",
+    source: "admin",
+    details: [{ label: "المنتج", value: productTitle }],
+  });
+
   revalidateCatalog();
   revalidatePath("/admin/products");
   redirect("/admin/products?deleted=1");
@@ -455,6 +613,8 @@ export async function saveColorAction(
       fieldErrors: firstFieldErrors(parsed.error),
     };
   }
+
+  let productTitle = "منتج";
 
   try {
     const supabase = createAdminClient();
@@ -516,10 +676,25 @@ export async function saveColorAction(
     } else if (!data) {
       return { status: "error", message: GENERIC_ERROR };
     }
+    productTitle = await loadProductTitle(supabase, productId);
   } catch (error) {
     console.error("[admin/products] save color threw:", error);
     return { status: "error", message: GENERIC_ERROR };
   }
+
+  await notifyStoreChange({
+    icon: "🎨",
+    title: isUpdate ? "تم تعديل لون منتج" : "تمت إضافة لون لمنتج",
+    source: "admin",
+    details: [
+      { label: "المنتج", value: productTitle },
+      {
+        label: "اللون",
+        value: `${parsed.data.name} (${parsed.data.hex_code})`,
+      },
+      { label: "الحالة", value: parsed.data.is_active ? "نشط" : "غير نشط" },
+    ],
+  });
 
   revalidateCatalog(productId);
   return {
@@ -544,8 +719,23 @@ export async function deleteColorAction(
     return { status: "error", message: INVALID_ID_MESSAGE };
   }
 
+  let productTitle = "منتج";
+  let colorName = "لون";
+
   try {
     const supabase = createAdminClient();
+    const [productRes, colorRes] = await Promise.all([
+      supabase.from("products").select("title").eq("id", productId).maybeSingle(),
+      supabase
+        .from("product_colors")
+        .select("name")
+        .eq("id", colorId)
+        .eq("product_id", productId)
+        .maybeSingle(),
+    ]);
+    productTitle = productRes.data?.title ?? "منتج";
+    colorName = colorRes.data?.name ?? "لون";
+
     const { data, error } = await supabase
       .from("product_colors")
       .delete()
@@ -573,6 +763,16 @@ export async function deleteColorAction(
       message: "تعذر حذف اللون. يرجى المحاولة مرة أخرى.",
     };
   }
+
+  await notifyStoreChange({
+    icon: "🗑",
+    title: "تم حذف لون من منتج",
+    source: "admin",
+    details: [
+      { label: "المنتج", value: productTitle },
+      { label: "اللون", value: colorName },
+    ],
+  });
 
   revalidateCatalog(productId);
   return {
@@ -610,22 +810,42 @@ export async function saveVariantsAction(
     id: string;
     patch: TablesUpdate<"product_variants">;
   }> = [];
+  const variantChanges: string[] = [];
+  const removedVariants: string[] = [];
+  let productTitle = "منتج";
 
   try {
     const supabase = createAdminClient();
-    const { data: variants, error: loadError } = await supabase
-      .from("product_variants")
-      .select("id")
-      .eq("product_id", productId);
+    const [variantsRes, productRes, colorsRes] = await Promise.all([
+      supabase
+        .from("product_variants")
+        .select(
+          "id, color_id, size, stock_quantity, price_override, sku, is_active",
+        )
+        .eq("product_id", productId),
+      supabase.from("products").select("title").eq("id", productId).maybeSingle(),
+      supabase
+        .from("product_colors")
+        .select("id, name")
+        .eq("product_id", productId),
+    ]);
 
-    if (loadError) {
-      logDbError("load variants", loadError);
+    if (variantsRes.error) {
+      logDbError("load variants", variantsRes.error);
       return { status: "error", message: GENERIC_ERROR };
     }
+    productTitle = productRes.data?.title ?? "منتج";
+    const colorNames = new Map(
+      (colorsRes.data ?? []).map((color) => [color.id, color.name]),
+    );
+    const variantLabel = (colorId: string, size: string) =>
+      `${colorNames.get(colorId) ?? "لون"} / ${size}`;
 
-    for (const variant of variants ?? []) {
+    for (const variant of variantsRes.data ?? []) {
+      const label = variantLabel(variant.color_id, variant.size);
       if (readCheckbox(formData, `remove_${variant.id}`)) {
         toDelete.push(variant.id);
+        removedVariants.push(`• ${label} — تم حذف المتغير`);
         continue;
       }
 
@@ -660,15 +880,37 @@ export async function saveVariantsAction(
         !fieldErrors[`price_${variant.id}`] &&
         !fieldErrors[`sku_${variant.id}`]
       ) {
+        const isActive = readCheckbox(formData, `active_${variant.id}`);
         toUpdate.push({
           id: variant.id,
           patch: {
             stock_quantity: stock,
             price_override: priceOverride,
             sku,
-            is_active: readCheckbox(formData, `active_${variant.id}`),
+            is_active: isActive,
           },
         });
+
+        const bits: string[] = [];
+        if (variant.stock_quantity !== stock) {
+          bits.push(`المخزون: ${variant.stock_quantity} → ${stock}`);
+        }
+        if ((variant.price_override ?? null) !== priceOverride) {
+          bits.push(
+            `السعر الخاص: ${formatUsdCentsOrNone(variant.price_override)} → ${formatUsdCentsOrNone(priceOverride)}`,
+          );
+        }
+        if ((variant.sku ?? null) !== sku) {
+          bits.push(`SKU: ${variant.sku ?? "—"} → ${sku ?? "—"}`);
+        }
+        if (variant.is_active !== isActive) {
+          bits.push(
+            `الحالة: ${variant.is_active ? "نشط" : "متوقف"} → ${isActive ? "نشط" : "متوقف"}`,
+          );
+        }
+        if (bits.length > 0) {
+          variantChanges.push(`• ${label} — ${bits.join("، ")}`);
+        }
       }
     }
 
@@ -719,6 +961,16 @@ export async function saveVariantsAction(
   } catch (error) {
     console.error("[admin/products] save variants threw:", error);
     return { status: "error", message: GENERIC_ERROR };
+  }
+
+  if (variantChanges.length > 0 || removedVariants.length > 0) {
+    await notifyStoreChange({
+      icon: "📦",
+      title: "تم تحديث المتغيرات والمخزون",
+      source: "admin",
+      details: [{ label: "المنتج", value: productTitle }],
+      lines: [...variantChanges, ...removedVariants],
+    });
   }
 
   revalidateCatalog(productId);
@@ -802,6 +1054,8 @@ export async function addVariantAction(
   }
 
   const { product_id, color_id, size, ...values } = parsed.data;
+  let productTitle = "منتج";
+  let colorName = "لون";
 
   try {
     const supabase = createAdminClient();
@@ -849,10 +1103,36 @@ export async function addVariantAction(
     if (!data) {
       return { status: "error", message: GENERIC_ERROR };
     }
+    const [productRes, colorRes] = await Promise.all([
+      supabase.from("products").select("title").eq("id", product_id).maybeSingle(),
+      supabase.from("product_colors").select("name").eq("id", color_id).maybeSingle(),
+    ]);
+    productTitle = productRes.data?.title ?? "منتج";
+    colorName = colorRes.data?.name ?? "لون";
   } catch (error) {
     console.error("[admin/products] add variant threw:", error);
     return { status: "error", message: GENERIC_ERROR };
   }
+
+  await notifyStoreChange({
+    icon: "➕",
+    title: "تمت إضافة متغير لمنتج",
+    source: "admin",
+    details: [
+      { label: "المنتج", value: productTitle },
+      { label: "اللون", value: colorName },
+      { label: "المقاس", value: size },
+      { label: "المخزون", value: String(values.stock_quantity) },
+      ...(values.price_override !== null
+        ? [
+            {
+              label: "السعر الخاص",
+              value: formatUsdCents(values.price_override),
+            },
+          ]
+        : []),
+    ],
+  });
 
   revalidateCatalog(product_id);
   return { status: "success", message: "تمت إضافة المتغير بنجاح." };
@@ -898,6 +1178,8 @@ export async function saveProductImageAction(
     };
   }
 
+  let productTitle = "منتج";
+
   try {
     const supabase = createAdminClient();
     const payload = {
@@ -942,10 +1224,21 @@ export async function saveProductImageAction(
     } else if (!data) {
       return { status: "error", message: GENERIC_ERROR };
     }
+    productTitle = await loadProductTitle(supabase, productId);
   } catch (error) {
     console.error("[admin/products] save product image threw:", error);
     return { status: "error", message: GENERIC_ERROR };
   }
+
+  await notifyStoreChange({
+    icon: "🖼",
+    title: isUpdate ? "تم تعديل صورة منتج" : "تمت إضافة صورة لمنتج",
+    source: "admin",
+    details: [
+      { label: "المنتج", value: productTitle },
+      ...(parsed.data.alt ? [{ label: "الوصف", value: parsed.data.alt }] : []),
+    ],
+  });
 
   revalidateCatalog(productId);
   return {
@@ -1053,6 +1346,7 @@ export async function uploadProductImageAction(
   }
 
   const objectPath = `products/${productId}/${crypto.randomUUID()}.${PRODUCT_IMAGE_EXTENSIONS[detectedMime]}`;
+  let productTitle = "منتج";
 
   try {
     const supabase = createAdminClient();
@@ -1100,10 +1394,21 @@ export async function uploadProductImageAction(
       }
       return { status: "error", message: GENERIC_ERROR };
     }
+    productTitle = await loadProductTitle(supabase, productId);
   } catch (error) {
     console.error("[admin/products] upload product image threw:", error);
     return { status: "error", message: IMAGE_UPLOAD_FAILED_MESSAGE };
   }
+
+  await notifyStoreChange({
+    icon: "🖼",
+    title: "تم رفع صورة جديدة لمنتج",
+    source: "admin",
+    details: [
+      { label: "المنتج", value: productTitle },
+      ...(parsed.data.alt ? [{ label: "الوصف", value: parsed.data.alt }] : []),
+    ],
+  });
 
   revalidateCatalog(productId);
   return {
@@ -1129,9 +1434,11 @@ export async function deleteProductImageAction(
   }
 
   let deletedStoragePath: string | null = null;
+  let productTitle = "منتج";
 
   try {
     const supabase = createAdminClient();
+    productTitle = await loadProductTitle(supabase, productId);
     const { data, error } = await supabase
       .from("product_images")
       .delete()
@@ -1186,6 +1493,13 @@ export async function deleteProductImageAction(
       message: "تعذر حذف الصورة. يرجى المحاولة مرة أخرى.",
     };
   }
+
+  await notifyStoreChange({
+    icon: "🗑",
+    title: "تم حذف صورة من منتج",
+    source: "admin",
+    details: [{ label: "المنتج", value: productTitle }],
+  });
 
   revalidateCatalog(productId);
   return { status: "success", message: "تم حذف الصورة بنجاح." };
