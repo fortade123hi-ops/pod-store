@@ -88,6 +88,31 @@ Open http://localhost:3000. The marketing pages render even before Supabase is c
 
 ---
 
+## Deploy on Render (free tier)
+
+The live store runs on Render as a **Web Service** built from the public GitHub repo `fortade123hi-ops/pod-store` (no Git provider integration needed — use *Public Git Repository*).
+
+- **URL:** `https://stylek-store.onrender.com`
+- **Region / runtime:** Frankfurt (EU Central) · Node · Free instance (0.1 CPU / 512 MB, spins down after 15 min idle → first request may take ~30–50 s)
+- **Build command:** `npm ci && npm run build`
+- **Start command:** `npm run start`
+- **Node version:** Render's default (Node 24 worked; `next` requires ≥ 20.9)
+
+Environment variables to set in *Render → Environment* before the first build (values come from `.env.local`; never commit them):
+
+| Key | Notes |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | public anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | server-only secret |
+| `NEXT_PUBLIC_SITE_URL` | `https://stylek-store.onrender.com` (used in metadata/OG URLs) |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER` | digits only for `wa.me` |
+| `NEXT_PUBLIC_CONTACT_PHONE` / `NEXT_PUBLIC_CONTACT_EMAIL` | footer/contact fallbacks |
+
+`NEXT_PUBLIC_*` values are inlined at build time, so changing them requires a manual redeploy. Because the service uses the Public Git Repository source, new commits are not auto-deployed — trigger *Manual Deploy → Deploy latest commit* in the Render dashboard after pushing. The free instance sleeps after inactivity; upgrade to the $7/mo Starter plan to keep it always on. `vercel.json` / `.vercelignore` are leftovers and harmless here.
+
+---
+
 ## Supabase setup runbook
 
 Nothing in this repo contains secrets; keys never pass through any assistant or commit.
