@@ -1,0 +1,113 @@
+"use server";
+
+import { revalidateTag } from "next/cache";
+import { CATALOG_CACHE_TAG, getCatalog } from "@/lib/catalog/queries";
+import { describePlaceOrderError } from "@/lib/checkout/errors";
+import { getCheckoutProvider } from "@/lib/checkout/providers";
+import { placeOrder } from "@/lib/checkout/service";
+import type { PlaceOrderActionResult } from "@/lib/checkout/types";
+import {
+  checkoutFormSchema,
+  extractFieldErrors,
+  parseCheckoutLinesJson,
+} from "@/lib/checkout/validation";
+
+function readString(formData: FormData, key: string): string {
+  const value = formData.get(key);
+  return typeof value === "string" ? value : "";
+}
+
+/**
+ * Validate the checkout form + serialized cart lines and place the order via
+ * the checkout service. Returns a typed result (never throws for expected
+ * failures) so the client form can show inline field errors or a summary
+ * message. Amounts are always recomputed by `place_order`.
+ */
+export async function placeOrderAction(
+  formData: FormData,
+): Promise<PlaceOrderActionResult> {
+  const parsedForm = checkoutFormSchema.safeParse({
+    name: readString(formData, "name"),
+    phone: readString(formData, "phone"),
+    city: readString(formData, "city"),
+    address: readString(formData, "address"),
+    notes: readString(formData, "notes"),
+  });
+
+  if (!parsedForm.success) {
+    return {
+      status: "error",
+      message: "يرجى تصحيح الحقول المحددة أدناه.",
+      fieldErrors: extractFieldErrors(parsedForm.error),
+    };
+  }
+
+  const linesResult = parseCheckoutLinesJson(formData.get("lines"));
+  if (!linesResult.ok) {
+    return {
+      status: "error",
+      code: "invalid_cart",
+      message: describePlaceOrderError("invalid_cart").message,
+    };
+  }
+
+  const paymentMethod = readString(formData, "payment_method").trim() || "cod";
+
+  // Fail fast when the store is configured but the provider is switched off.
+  // When the catalog itself cannot be read we still attempt the RPC, which
+  // re-checks everything authoritatively.
+  const catalog = await getCatalog();
+  if (catalog.ok) {
+    const settings = catalog.data.settings;
+    const provider = getCheckoutProvider(paymentMethod);
+    if (!settings) {
+      return {
+        status: "error",
+        code: "store_not_configured",
+        message: describePlaceOrderError("store_not_configured").message,
+      };
+    }
+    if (!provider || !provider.isEnabled(settings)) {
+      return {
+        status: "error",
+        code: "unsupported_payment_method",
+        message: describePlaceOrderError("unsupported_payment_method").message,
+      };
+    }
+  }
+
+  const notes = parsedForm.data.notes;
+  const customer = {
+    name: parsedForm.data.name,
+    phone: parsedForm.data.phone,
+    city: parsedForm.data.city,
+    address: parsedForm.data.address,
+    ...(notes ? { notes } : {}),
+  };
+  const result = await placeOrder({
+    customer,
+    lines: linesResult.lines,
+    paymentMethod,
+  });
+
+  if (!result.ok) {
+    const described = describePlaceOrderError(result.code);
+    return {
+      status: "error",
+      code: result.code,
+      message: described.message,
+      ...(described.fieldErrors ? { fieldErrors: described.fieldErrors } : {}),
+    };
+  }
+
+  // Stock was decremented: mark the cached catalog stale so product pages
+  // refresh in the background (stale-while-revalidate).
+  revalidateTag(CATALOG_CACHE_TAG, "max");
+
+  return {
+    status: "success",
+    order: result.order,
+    customer,
+    redirectTo: result.redirectTo,
+  };
+}

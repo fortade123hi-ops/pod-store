@@ -1,1 +1,242 @@
-pod-store bootstrap
+# ستايلك — Print-on-Demand Store (`pod-store`)
+
+Arabic-first (RTL) print-on-demand e-commerce app: ready-made t-shirts & hoodies plus a custom design studio (upload artwork, add text, arrange on a live front/back mockup).
+
+**Stack:** Next.js 16 (App Router, `cacheComponents`), React 19, TypeScript, Tailwind CSS v4, Supabase (Postgres + Auth + Storage), Konva/react-konva (design studio), Zod, lucide-react.
+
+---
+
+## Milestone 1 — Foundations (done)
+
+- Next.js + TS + Tailwind scaffold, verified with a production build.
+- SQL migrations (`0001`–`0005`) + development seed.
+- Hand-written `types/database.ts` matching the schema (replace with CLI-generated types once the project exists).
+- Typed Supabase clients: browser, server, admin (service-role), and session refresh via `proxy.ts`.
+- Arabic RTL base layout: Cairo font, black/white + emerald theme, Header, mobile nav, Footer, floating WhatsApp button, skip link.
+- Home page, Privacy Policy & Terms drafts, Arabic 404, placeholder routes for upcoming milestones.
+
+## Milestone 2 — Ready-made catalog & product page (done)
+
+- **Shop** (`/shop`): lists active ready-made and blank products from Supabase with colour-aware placeholders (or uploaded images), USD + approximate SYP prices, discount and sold-out badges. Filters by product kind (`?kind=ready_made|blank`) and category (`?category=<slug>`) via plain-link chips with live counts; invalid values are ignored; edge cases handled with `not-found.tsx`-style states. Filtering never redirects or throws for bad values; unknown values are ignored. Filters are loaded and read from `searchParams` inside suspense.
+- **Product page** (`/product/[slug]`): statically prerendered per catalog slug, with colour gallery, accessible colour/size radios (out-of-stock combinations disabled), stock/low-stock/sold-out messages, quantity stepper clamped to stock, variant price overrides, USD + SYP display, add-to-cart, info cards, specs, breadcrumbs, related products and Product JSON-LD. Blank products show a "design in studio" CTA (`/studio?product=<slug>&color=<colorId>`) instead of add-to-cart.
+- **Catalog layer** (`lib/catalog/`): cached reads (`getCatalog()` tagged `catalog`, invalidated later with `revalidateTag("catalog")` after admin edits), selectors, filters and labels. Reads use a cookie-less anon client so they work inside `"use cache"`.
+- **Cart foundation** (`lib/cart/`): `localStorage` store (`stylek:cart:v1`) holding unified ready-made/custom lines; product page merges ready-made lines by variant and clamps quantities to stock. The full cart page is the next milestone.
+- **Graceful unconfigured state**: without Supabase env vars the shop and product pages show "المتجر قيد التجهيز" instead of failing the build or crashing.
+- Seed data ships without `product_images` rows, so placeholders are shown until real images are uploaded (admin milestone).
+
+## Milestone 3 — Cart page & COD checkout (done)
+
+- **Cart** (`/cart`): unified cart lines from `localStorage` (`stylek:cart:v1`, ready-made now + custom design lines later), per-line quantity stepper clamped to stock (and `MAX_ITEM_QUANTITY = 50`), inline remove, "clear cart" with an inline confirmation, unit/line totals with USD + approximate SYP, and a sticky summary (`aside`) with subtotal/shipping/total and a free-shipping progress bar or "eligible" banner that mirror the `place_order` shipping rule (free when a threshold is set and subtotal ≥ threshold, otherwise the flat fee). Header cart icon shows a live count badge (0 until hydrated, capped at "99+"). Empty state with shop/studio CTAs. When COD is off or store settings are unavailable, "إتمام الطلب" becomes a disabled button with an explanatory note + WhatsApp fallback.
+- **Checkout** (`/checkout`): 3-step indicator, COD form (name, phone, city, address, optional notes) validated by shared Zod schemas (`lib/checkout/validation.ts`) with Arabic messages, inline errors wired via `aria-invalid` / `aria-describedby` and cleared as the field is edited, payment-method radio built from enabled providers, order summary, and a hidden `lines` field carrying only IDs/quantities/titles (never prices). On success the order snapshot is saved to `sessionStorage` (`stylek:receipt:v1`, 24h expiry), the cart is cleared, and the client soft-navigates to the confirmation page.
+- **Confirmation** (`/checkout/success`): order number, status pill, payment method, date, item list with thumbnails/variant/unit/line totals, COD next steps, totals, delivery details and support links. Missing, corrupt or expired receipts show a friendly empty state. `robots: noindex` on cart/checkout/success.
+- **Server-authoritative ordering**: `placeOrderAction` (`lib/checkout/actions.ts`) → `placeOrder` service (`lib/checkout/service.ts`, `server-only`) → `place_order` RPC. Prices, stock, shipping and totals come from Postgres; RPC errors are normalized and translated to Arabic in `lib/checkout/errors.ts` (stock shortage, invalid customer fields, unavailable payment method, invalid/empty cart, custom design/file issues, generic fallback). Successful orders call `revalidateTag("catalog", "max")` so stock is fresh on the next page view.
+- **Provider abstraction** (`lib/checkout/providers/`): `CheckoutProvider` contract (`id`, `label`, `description`, `isEnabled(settings)`, `buildItems(lines)`, optional async `afterOrderCreated` for gateway redirects, `confirmationPath`). COD (`id: "cod"`) is the first implementation; future Stripe/local gateways register in `providers/index.ts` without changing the form or service.
+- **Graceful states**: unconfigured Supabase, missing settings, COD disabled, insufficient stock and empty carts all render safe Arabic notices/actions instead of failing.
+- **Key files**: `app/cart/page.tsx`, `app/checkout/page.tsx`, `app/checkout/success/page.tsx`, `components/cart/*`, `components/checkout/*`, `lib/cart/{totals,constants}.ts`, `lib/checkout/*`, `lib/orders/labels.ts`.
+
+## Milestone 4 — Custom Design Studio (done)
+
+- **Studio** (`/studio?product=<slug>&color=<colorId>`): picks a customizable blank product and colour (switchable in the workspace), with size, quantity, live price and stock from the catalog. Unconfigured Supabase, empty catalog, unknown product or non-blank product all render safe Arabic states.
+- **Garment mockup**: a Konva stage (`600×720` logical units) draws the garment silhouette from the selected garment type and colour hex, with the printable area for the active side (front/back) outlined. Konva coordinates stay LTR internally; the Arabic UI around it is RTL.
+- **Layers**: image upload (PNG/JPG, max 25 MB per file) and Arabic text layers (Cairo/Tahoma/Naskh, size 12–240, bold/italic, preset ink swatches + colour picker, alignment right/centre/left, up to 300 characters, default "نصك هنا"). Text renders with canvas bidi `direction="rtl"` both live and in the exported preview. Layers can be selected, dragged, scaled, rotated, duplicated, deleted and reordered; caps are 40 layers per side and 23 uploaded images in total. Front and back sides keep independent layers and can be toggled at any time.
+- **Print-quality check**: each uploaded image is scored against the printable area's physical size (lower of horizontal/vertical DPI, 300 DPI target, below 150 DPI flagged `low`), shown per layer in the inspector/list, and low-resolution uploads raise a non-blocking warning banner (the design can still be added to cart).
+- **Anonymous guest auth**: adding to cart calls `ensureStudioUser()` → `supabase.auth.signInAnonymously()` when there is no session, so guests get an `auth.uid()` for the owner-scoped storage paths and RLS (`{auth.uid()}/{design_id}/…`). Anonymous sign-ins must be enabled in the Supabase dashboard.
+- **Add to cart / persistence** (`lib/studio/service.ts` → `submitDesign`): renders a `300×360` JPEG preview per used side offscreen (plain Konva, `PREVIEW_JPEG_QUALITY = 0.82`, ≤ 2 MB), uploads untouched originals to the private `design-assets` bucket and previews to the private `design-previews` bucket, then inserts a `designs` row (`status: submitted`, versioned `canvas_state` without object URLs or file blobs) and one `design_assets` row per original image (`quality: ok|low`, dimensions, filename). Returns a `CustomCartItem` manifest (design id, preview data URL for cart display, `design_snapshot`, and the `files` list of preview + original entries with bucket/path/mime/size/dimensions) that is stored in `localStorage` and consumed by checkout/`place_order`.
+- **Checkout integration**: `place_order` validates the design ownership/non-empty canvas and the file manifest (preview in `design-previews`, originals registered in `design_assets` and stored in `design-assets`, max 25 files), snapshots the design into `order_items.design_snapshot` and writes `order_item_files`. Errors from the studio/upload path are mapped to Arabic messages.
+- **Key files**: `app/studio/page.tsx`, `components/studio/*` (`StudioWorkspace`, `StudioCanvas`, `GarmentPicker`, `LayerList`, `LayerInspector`), `lib/studio/*` (`types`, `constants`, `canvas`, `garment`, `quality`, `preview`, `fonts`, `selectors`, `format`, `service`). Limits and preview settings mirror `supabase/migrations/0004_storage.sql`.
+
+## Milestone 5 — Admin Dashboard (done)
+
+- **Access control** (`/admin/login`): email + password sign-in via Supabase Auth. After signing in, the account is checked against the database (`public.is_admin()`, i.e. `profiles.role = 'admin'`); non-admin accounts are signed out again and shown "ليس لديك صلاحية الوصول إلى لوحة التحكم." Every admin page, layout and Server Action calls `requireAdminPage()` / `getAdminUser()` (`lib/admin/auth.ts`) before reading data or using the service-role client. Anonymous visitors to any `/admin/*` route are redirected to `/admin/login`; already-authenticated admins visiting the login page go straight to `/admin`. Admin routes are `robots: noindex`, have no storefront header/footer, and have their own error/not-found boundaries inside the admin shell.
+- **Overview** (`/admin`): KPI cards (orders count, active products, total/out-of-stock/low-stock alerts), store-settings summary (exchange rate, shipping, free-shipping threshold, WhatsApp, COD), latest orders with status/payment badges and a low-stock list.
+- **Orders** (`/admin/orders`, `/admin/orders/[id]`): list all COD orders with status tabs (`?status=<order_status>`) and search by order number, customer name or phone (`?q=`); invalid filters are ignored. Detail page shows customer/delivery info (with click-to-chat WhatsApp link), invoice summary (USD + approximate SYP), status/payment update form (`#order-status`, `#order-payment-status`, internal notes) using the `order_status` enum (`pending`, `confirmed`, `in_production`, `ready`, `shipped`, `delivered`, `cancelled`) and `payment_status` labels from `lib/orders/labels.ts`, plus product/custom-design inspection: the saved design snapshot (`OrderDesignSnapshot`) and all attached files grouped by role — preview images, original uploaded artwork and the high-resolution print file (`print-files`). Inline previews and forced-download links use short-lived signed URLs (1h TTL) generated with the service-role client, deduplicated per bucket/path/mode (inline `signed_url` + `download_url` with `download` disposition, `print_file_signed_url`/`print_file_download_url`).
+- **Products & inventory** (`/admin/products`, `/admin/products/new`, `/admin/products/[id]`): searchable/filterable product table with kind/stock status; create & edit ready-made and blank products (title, auto-suggested slug, category, kind, garment type, base price, compare-at price, description, tags, optional print file path, featured/active flags, `image_url`); on the edit page manage colours (name, hex with normalisation, optional colour image path, sort order, active), variants (stock quantity, price override, SKU, active flag, inline add + bulk save, remove), product images (`storage_path`, `alt`, `sort_order`) and delete a product permanently (cascades colours/variants/images after confirmation).
+- **Store settings** (`/admin/settings`): update store name, USD→SYP exchange rate, shipping fee, free-shipping threshold, WhatsApp number, contact email/phone and COD enabled flag with Zod validation (Arabic inline errors). Amounts are stored as integer USD cents; empty free-shipping threshold clears the free-shipping rule.
+- **Cache invalidation**: every admin mutation (orders, products, colours, variants, images, settings) calls `revalidateTag(CATALOG_CACHE_TAG, "max")` plus `revalidatePath` for the affected admin/storefront routes, so the storefront reflects catalog and settings changes immediately.
+- **Shared helpers**: `lib/admin/{auth,queries,product-actions,order-actions,settings-actions,auth-actions,validation,format,types,styles}.ts`, `components/admin/*` (plain `<img>` for signed previews since `next/image` cannot optimise signed Supabase URLs).
+- **Key files**: `app/admin/layout.tsx`, `app/admin/login/page.tsx`, `app/admin/(dashboard)/{layout,error,not-found,page,orders/page,orders/[id]/page,products/page,products/new/page,products/[id]/page,settings/page}.tsx`, `components/admin/*`, `lib/admin/*`.
+
+## Launch polish — Contact, WhatsApp & direct image upload (done)
+
+- **Contact page** (`/contact`): full Arabic RTL contact page showing direct channels resolved from live `store_settings` first (`whatsapp_number`, `contact_phone`, `contact_email`) with `NEXT_PUBLIC_WHATSAPP_NUMBER` / `NEXT_PUBLIC_CONTACT_EMAIL` / `NEXT_PUBLIC_CONTACT_PHONE` as env fallback; the WhatsApp CTA opens `wa.me` with a prefilled message, the phone number is a `tel:` link, and the email link only appears when configured. The form (`components/contact/ContactForm.tsx`) uses a React 19 `useActionState` server action (`lib/contact/actions.ts` → `submitContactMessageAction`) validated with Zod 4 (`lib/contact/validation.ts`: name 2–100, optional email format, optional phone, optional subject ≤150, message 5–5000), with inline Arabic errors wired via `aria-invalid`/`aria-describedby`, a 5000-character counter, a success alert, and reset after success. Valid submissions insert into `contact_messages` with `status: "new"` via the public client (RLS allows inserts only); messages are stored in the database for follow-up (there is no admin inbox screen yet).
+- **Direct product image upload** (`/admin/products/[id]`): the "add image" form now accepts a real file input (`image`) for PNG, JPEG, WebP or AVIF up to 4 MB, with a client-side type/size check and a local `URL.createObjectURL` preview (filename and size shown) before submitting. The server action `uploadProductImageAction` (`lib/admin/product-actions.ts`) verifies the admin session, checks declared MIME against magic bytes (`detectProductImageMime`), generates the path server-side as `products/{productId}/{uuid}.{ext}`, uploads to the public `product-images` bucket with a long cache header, then inserts the `product_images` row; a failed insert removes the freshly uploaded object. `next.config.ts` raises `experimental.serverActions.bodySizeLimit` to `6mb`, and the file cap is 4 MB so uploads also fit inside Vercel Functions' 4.5 MB request-body limit (the `product-images` bucket itself allows 5 MB). Deleting an image (or deleting the whole product) now also best-effort removes its backing storage object(s) under `products/{productId}/` when no other row references the path. The edit form still supports saving manual `storage_path`/`alt`/`sort_order` values.
+- **Live configuration**: store settings in Supabase hold the store WhatsApp/contact phone, USD shipping fee, free-shipping threshold and SYP exchange rate; `.env.local` holds the matching public fallbacks. Real catalog photos are still to be uploaded by the store owner; without `product_images` rows the storefront shows colour-aware placeholders.
+
+All planned build milestones (1–5) and launch polish are complete.
+
+---
+
+## Quick start
+
+```bash
+npm install
+# 1. Create .env.local from .env.example and fill in values
+# 2. Run the Supabase setup below
+npm run dev
+```
+
+Open http://localhost:3000. The marketing pages render even before Supabase is configured; once env vars exist, `proxy.ts` refreshes auth sessions on every request.
+
+### Scripts
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start dev server |
+| `npm run build` | Production build |
+| `npm run start` | Serve production build |
+| `npm run lint` | ESLint |
+
+---
+
+## Supabase setup runbook
+
+Nothing in this repo contains secrets; keys never pass through any assistant or commit.
+
+1. **Create the project** at [supabase.com](https://supabase.com) (choose the region closest to your customers).
+2. **Run the migrations** in order — Supabase Dashboard → *SQL Editor* → new query → paste → Run:
+   1. `supabase/migrations/0001_schema.sql` (enums, tables, indexes)
+   2. `supabase/migrations/0002_functions.sql` (triggers, `is_admin()`, `place_order()`)
+   3. `supabase/migrations/0003_rls.sql` (row level security)
+   4. `supabase/migrations/0004_storage.sql` (storage buckets + policies)
+   5. `supabase/migrations/0005_grants.sql` (API role table/sequence/function grants)
+3. **Seed development data** *(optional, dev only)*: run `supabase/seed.sql` — 2 customizable blanks + 3 ready-made products with colors and S–XXL variants/stock.
+4. **Enable anonymous sign-ins**: *Authentication → Sign In / Providers* → enable **Anonymous sign-ins**. Guests then get a silent `auth.uid()` for the design studio and file uploads without creating an account.
+5. **Create your admin user**: *Authentication → Users → Add user* (email + password, auto-confirm). Then in SQL Editor promote it:
+   ```sql
+   update public.profiles
+   set role = 'admin'
+   where id = (select id from auth.users where email = 'you@example.com');
+   ```
+6. **Configure env vars**: Dashboard → *Project Settings → API*. Copy into `.env.local`:
+   - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
+   - `anon` public or `publishable` key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `service_role` or `secret` key → `SUPABASE_SERVICE_ROLE_KEY` (server-only — bypasses RLS, never expose to the browser)
+7. **Regenerate types** (optional but recommended; the CLI replaces the hand-written `types/database.ts`):
+   ```bash
+   npx supabase login
+   npx supabase gen types typescript --project-id <project-ref> --schema public > types/database.ts
+   ```
+8. **Verify**: set `NEXT_PUBLIC_WHATSAPP_NUMBER` (international digits, e.g. `9639xxxxxxxx`), `NEXT_PUBLIC_CONTACT_PHONE` and optionally `NEXT_PUBLIC_CONTACT_EMAIL` to show the floating WhatsApp button, footer links, and contact-page fallbacks. Values saved in **Admin → Store Settings** override these env fallbacks on the `/contact` page.
+
+### Environment variables
+
+| Variable | Scope | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | public | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | public | Safe in browser; RLS protects all tables |
+| `SUPABASE_SERVICE_ROLE_KEY` | **server only** | Used by admin actions/webhooks after verifying `is_admin()`; never prefix `NEXT_PUBLIC_` |
+| `NEXT_PUBLIC_SITE_URL` | public | Canonical URL for metadata/sitemap (defaults to `http://localhost:3000`) |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER` | public | Digits only for `wa.me`; button hidden when empty; fallback for `/contact` when store settings have no WhatsApp number |
+| `NEXT_PUBLIC_CONTACT_EMAIL` / `NEXT_PUBLIC_CONTACT_PHONE` | public | Footer/contact fallbacks when store settings leave them empty |
+
+---
+
+## Architecture notes
+
+### Money
+- All amounts are **integer USD cents** in Postgres (`base_price`, `subtotal`, `total`, …).
+- `store_settings.syp_exchange_rate` = SYP per 1 USD. SYP is display-only: `round(cents / 100 * rate)`.
+- Helpers in `lib/format.ts`: `formatUSD`, `formatSYP`, `sypFromCents`, `normalizePhone`, `formatDateTime`.
+
+### Ordering
+- `place_order(p_payload jsonb)` (SECURITY DEFINER) validates the payload, locks variant rows, decrements stock, snapshots titles/colors/prices, computes shipping server-side, and writes `orders`, `order_items`, `order_item_files` atomically. Client-supplied prices are never trusted.
+- Custom items must reference a design owned by the caller and a manifest of uploaded files: `preview` (from `design-previews`) and `original` (from `design-assets`, each registered in `design_assets` for that design).
+- Storage buckets: `product-images` (public), `design-assets` (private originals), `design-previews` (private mockups), `print-files` (private; admin/print shop only). Upload paths always start with `{auth.uid()}/`.
+- Admin server code verifies the session + `is_admin()` then uses `createAdminClient()` for privileged writes and short-lived signed URLs.
+- Checkout calls `place_order` through a server action (`lib/checkout/actions.ts`); the browser never sends prices. `lib/checkout/errors.ts` maps RPC error codes (e.g. `insufficient_stock:<variant_id>`, `unsupported_payment_method`, `invalid_customer_phone`) to customer-facing Arabic messages, and `lib/checkout/validation.ts` is shared by the client form and the server action.
+- Cart totals on the client (`lib/cart/totals.ts`) intentionally mirror the RPC shipping rule for display only; the order total always comes from `place_order`.
+- The confirmation receipt lives in `sessionStorage` (`stylek:receipt:v1`), is validated defensively on read, expires after 24 hours, and is not proof of payment — the order row in Postgres is the source of truth.
+
+### Caching caveat for local builds
+- `getCatalog()` uses `"use cache"` with `cacheTag("catalog")`. Next persists these entries under `.next/cache`, so after changing seed/mock data or `store_settings` locally, delete `.next/cache` before rebuilding; at runtime the cache is invalidated automatically after a successful order and after every admin write (`revalidateTag(CATALOG_CACHE_TAG, "max")` + `revalidatePath`).
+
+### RTL & styling
+- Root layout: `<html lang="ar" dir="rtl">`, Cairo via `next/font/google`.
+- Use logical Tailwind utilities only (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`, `text-end`). Konva coordinates stay LTR internally so mockups are not mirrored; Konva text nodes explicitly set `direction="rtl"` so Arabic and mixed Arabic/Latin text follow the bidi algorithm on the live stage and in exported previews.
+- Theme tokens live in `app/globals.css` (`--brand` emerald `#059669`, black/white neutrals). Components consume semantic classes: `bg-background`, `text-foreground`, `bg-muted`, `text-muted-foreground`, `border-border`, `bg-brand`, `text-brand`, `bg-brand-soft`, `shadow-soft`.
+- Use `buttonVariants()` from `components/ui/button.tsx` for `<button>` / `<Link>` styling and `Container` for page width.
+
+### Next.js 16 specifics
+- `middleware.ts` is replaced by **`proxy.ts`** at the repo root (`lib/supabase/proxy.ts` holds the session-refresh logic).
+- `cookies()` is async (`await cookies()`).
+- `cacheComponents` is enabled: dynamic APIs (`cookies`, `headers`, `searchParams`) must be read inside a component wrapped in `<Suspense>` (or inside a `"use cache"`/dynamic boundary) to avoid build errors.
+- `getAdminUser()` calls `await io()` (`next/cache`) before touching Supabase Auth. `supabase-js` reads `Date.now()` internally, which Next flags as an unstable value in the static shell when `cookies()` resolves during runtime prerendering (Partial Prefetching); `io()` excludes the auth read from prerender output and resolves immediately for real requests and Server Actions.
+- Storefront chrome (Header/Footer/WhatsApp FAB) lives in `app/(storefront)/layout.tsx`; the root `app/layout.tsx` only renders `<html>`/`<body>`, so `/admin` pages never include storefront chrome.
+- Route types come from `next build`/`next dev`; `LayoutProps<"/">` is generated automatically.
+- Product image uploads use a Server Action with `experimental.serverActions.bodySizeLimit: "6mb"` (set in `next.config.ts`); the file cap is 4 MB (`PRODUCT_IMAGE_UPLOAD.maxBytes`) to stay under Vercel Functions' 4.5 MB request-body limit. Studio artwork (up to 25 MB) uploads directly from the browser to Supabase Storage, so it is not affected by the Vercel limit.
+- `/contact` is statically prerendered and reads settings inside `<Suspense>`; valid contact messages are written to `contact_messages` by the Server Action with the public client (insert-only RLS policy in `0003_rls.sql`).
+
+---
+
+## Folder structure
+
+```text
+pod-store/
+├─ app/                          # All routes (Arabic RTL root layout)
+│  ├─ layout.tsx                 # <html lang="ar" dir="rtl">, Cairo, font/theme only (no chrome)
+│  ├─ icon.svg · globals.css · not-found.tsx
+│  ├─ (storefront)/              # Storefront route group: Header/Footer/WhatsApp FAB layout + pages
+│  │  ├─ layout.tsx              # Storefront chrome (Header, Footer, WhatsApp FAB, skip link)
+│  │  ├─ page.tsx                # Home (single <h1>)
+│  │  ├─ shop/page.tsx · product/[slug]/page.tsx      # catalog listing + product page
+│  │  ├─ cart/page.tsx · checkout/page.tsx · checkout/success/page.tsx   # cart, COD checkout, confirmation
+│  │  ├─ studio/page.tsx         # Custom design studio (live Konva mockup, upload, Arabic text, add to cart)
+│  │  ├─ contact/page.tsx         # Real contact page (channels card + validated message form → contact_messages)
+│  │  ├─ login/page.tsx          # Customer login placeholder (admin uses /admin/login)
+│  │  └─ privacy/ · terms/       # legal drafts
+│  └─ admin/                     # Admin dashboard (no storefront chrome, robots noindex)
+│     ├─ layout.tsx              # Admin root layout + metadata
+│     ├─ login/page.tsx          # Admin login (checks is_admin())
+│     └─ (dashboard)/            # Protected admin shell (Suspense-guarded layout)
+│        ├─ layout.tsx · error.tsx · not-found.tsx
+│        ├─ page.tsx             # Overview KPIs, settings summary, latest orders, low stock
+│        ├─ orders/page.tsx · orders/[id]/page.tsx    # COD orders list + detail/inspection/update
+│        ├─ products/page.tsx · products/new/page.tsx · products/[id]/page.tsx  # catalog & inventory mgmt
+│        └─ settings/page.tsx    # Store settings (rate, shipping, free threshold, WhatsApp, COD)
+├─ components/
+│  ├─ ui/                        # Container, buttonVariants
+│  ├─ layout/                    # Header (client, mobile menu, cart badge), Footer
+│  ├─ shared/                    # WhatsAppButton, ComingSoon
+│  ├─ catalog/                   # ProductCard, ProductGrid, CatalogFilters, skeletons, empty/unavailable states
+│  ├─ product/                   # ProductView, ProductGallery, ProductPurchase, ProductSkeleton
+│  ├─ cart/                      # CartView, CartItemRow, TotalsBreakdown, ClearCartButton, EmptyCart, CartSkeleton
+│  ├─ checkout/                  # CheckoutForm, OrderConfirmation
+│  ├─ contact/                   # ContactForm (client, useActionState, inline errors, char counter, success reset)
+│  ├─ studio/                    # StudioLoader/Workspace (client), StudioCanvas (react-konva), GarmentPicker, LayerList, LayerInspector
+│  └─ admin/                     # AdminShell, AdminLoginForm, AdminAlert, AdminSkeletons, StatusBadge,
+│                                # OrderUpdateForm, OrderDesignSnapshot, ProductForm, ColorForm, ImageForm,
+│                                # VariantsTable, AddVariantForm, InlineActionForm, SettingsForm, …
+├─ lib/
+│  ├─ supabase/                  # client.ts (browser), server.ts, admin.ts (service role), proxy.ts, public.ts (cookie-less anon)
+│  ├─ format.ts · utils.ts · constants.ts · seo.ts · color.ts · hooks/
+│  ├─ catalog/                   # queries (cached), selectors, filters, types, constants, images
+│  ├─ cart/                      # types, totals, constants, localStorage store
+│  ├─ checkout/                  # validation, errors, service, actions, lines, receipt, types, providers/ (cod, registry)
+│  ├─ orders/                    # labels.ts (status/payment enums + Arabic labels, shared with admin)
+│  ├─ studio/                    # types, constants, canvas (layers/schema), garment (printable areas), quality (DPI), preview (offscreen render), fonts, selectors, format, service (uploads + DB + cart manifest)
+│  ├─ contact/                   # types, Zod validation, submitContactMessageAction (inserts contact_messages)
+│  └─ admin/                     # auth (getAdminUser/requireAdminPage), auth-actions, queries (orders/products/settings + signed URLs), product-actions, order-actions, settings-actions, validation, format, types, styles
+├─ types/
+│  ├─ database.ts                # public schema types (hand-written now, CLI-generated later)
+├─ supabase/
+│  ├─ migrations/0001_schema.sql … 0005_grants.sql
+│  └─ seed.sql
+├─ proxy.ts                      # Next 16 session refresh entry point
+├─ next.config.ts · tsconfig.json · eslint.config.mjs · package.json
+└─ .env.example
+```
+
+---
+
+## Design decisions locked in
+
+| Decision | Choice |
+| --- | --- |
+| Language | Arabic only, RTL (no i18n framework; additive English migration later if needed) |
+| Brand | **ستايلك** |
+| Theme | Minimal black/white + emerald accent (`#059669`), Cairo font |
+| Currency | USD (stored as cents) + approximate SYP display via `store_settings.syp_exchange_rate` |
+| Studio access | Guest via Supabase anonymous auth (`signInAnonymously()`, upgradeable to a real account later); anonymous sign-ins must be enabled in the dashboard |
+| Payments | Cash on Delivery via `place_order`; `payment_transactions` + provider folder reserved for future gateways (Stripe/local) |
+| Catalog data | Data-driven in Supabase; images in `product-images` bucket |
+| Print quality | 300 DPI target for printable area; non-blocking warning below 150 DPI (previews are 300×360 JPEG; originals are kept untouched) |
