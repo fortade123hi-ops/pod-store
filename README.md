@@ -108,8 +108,72 @@ Environment variables to set in *Render → Environment* before the first build 
 | `NEXT_PUBLIC_SITE_URL` | `https://stylek-store.onrender.com` (used in metadata/OG URLs) |
 | `NEXT_PUBLIC_WHATSAPP_NUMBER` | digits only for `wa.me` |
 | `NEXT_PUBLIC_CONTACT_PHONE` / `NEXT_PUBLIC_CONTACT_EMAIL` | footer/contact fallbacks |
+| `MCP_API_KEY` | server-only secret for `/api/mcp` (see below); set it before using MCP clients |
 
 `NEXT_PUBLIC_*` values are inlined at build time, so changing them requires a manual redeploy. Because the service uses the Public Git Repository source, new commits are not auto-deployed — trigger *Manual Deploy → Deploy latest commit* in the Render dashboard after pushing. The free instance sleeps after inactivity; upgrade to the $7/mo Starter plan to keep it always on. `vercel.json` / `.vercelignore` are leftovers and harmless here.
+
+---
+
+## MCP server (manage the store from AI apps)
+
+The store exposes a stateless [Model Context Protocol](https://modelcontextprotocol.io) endpoint over Streamable HTTP so AI apps (Claude Desktop, Cursor, …) can read and manage the live store.
+
+- **URL:** `https://stylek-store.onrender.com/api/mcp` (locally `http://localhost:3000/api/mcp`)
+- **Transport:** Streamable HTTP, `POST` only, plain JSON responses (`enableJsonResponse`); `GET`/`DELETE` return `405 Method Not Allowed` with `Allow: POST`. Stateless: a fresh MCP server + transport is created per request (no sessions, no sticky-session requirement).
+- **Auth:** shared secret from the server-only `MCP_API_KEY` env var. Send it as `Authorization: Bearer <key>` (preferred), `x-api-key: <key>`, or `?key=<key>` for clients that can only take a URL. Missing/wrong key → `401`; `MCP_API_KEY` unset → `503`. Keys are compared in constant time (SHA-256 + `timingSafeEqual`).
+- **Implementation:** `app/api/mcp/route.ts` (HTTP + auth gate) → `lib/mcp/server.ts` (tool registry, Zod input schemas) → `lib/mcp/store.ts` (Supabase service-role reads/writes) → `lib/mcp/helpers.ts` (money/validation/image helpers) and `lib/mcp/auth.ts`. Uses `@modelcontextprotocol/sdk` (`McpServer` + `WebStandardStreamableHTTPServerTransport`). Validation mirrors the admin dashboard (`lib/admin/validation.ts`), and every write calls `revalidateTag("catalog", "max")` plus the relevant `revalidatePath`, so the storefront and admin dashboard update immediately.
+
+### Tools
+
+Money inputs are **USD decimal amounts** (e.g. `15.5`, max 2 decimals); outputs include both `*_usd` and integer `*_cents`.
+
+| Tool | Kind | What it does |
+| --- | --- | --- |
+| `get_store_overview` | read | Settings summary, product/stock/low-stock counts, order counts by status, 5 newest orders, contact-message counts |
+| `list_products` | read | All products (active + inactive) with stock/colour/variant/image rollups and cover image URL; filters: `search`, `is_active`, `is_featured`, `kind`, `garment_type`, `category_id`, `limit` |
+| `get_product` | read | One product with colours, variants (stock, price override, effective price), images and categories; by `product_id` or `slug` |
+| `list_categories` | read | Category ids/names/slugs for `category_id` |
+| `create_product` | write | Create a product (`title`, `slug`, `kind`, `garment_type`, `base_price_usd`, optional category/description/compare-at/tags/flags) |
+| `update_product` | write | Edit any product fields / prices / tags / featured & active flags; `null` clears optional fields |
+| `add_product_color` | write | Add a colour (name, hex normalised, optional image path, sort order, active) |
+| `add_variant` | write | Add a colour+size variant with stock, optional price override and SKU |
+| `update_variant` | write | Update stock quantity, price override (`null` = use base price), SKU or active flag |
+| `add_product_image` | write | Upload an image from base64/data-URL (PNG/JPEG/WebP/AVIF, ≤ 4 MB decoded, magic bytes verified) to the public `product-images` bucket |
+| `delete_product_image` | write | Delete an image row and its stored object (destructive) |
+| `list_orders` | read | Orders newest-first with `status`, `payment_status`, `search`, `limit` filters and per-status counts across all orders |
+| `get_order` | read | One order with items, custom-design files and 1-hour signed URLs; by `order_id` or `order_number` |
+| `update_order` | write | Change `status`, `payment_status` and/or `admin_notes` |
+| `get_settings` | read | Store name, exchange rate, shipping fee, free-shipping threshold, COD flag, WhatsApp/contact details |
+| `update_settings` | write | Update settings; `null`/empty clears optional fields |
+| `list_contact_messages` | read | Contact-form messages newest-first with status counts; optional `status`, `limit` |
+| `update_contact_message` | write | Set a message's status to `new`, `read` or `archived` |
+
+Typical new-product flow: `create_product` → `add_product_color` → `add_variant` (one per size) → `add_product_image`. Deleting a whole product stays in the admin dashboard on purpose.
+
+### Client configuration
+
+Claude Desktop (`claude_desktop_config.json`) / Cursor (`.cursor/mcp.json`) style remote HTTP server entry:
+
+```json
+{
+  "mcpServers": {
+    "stylek-store": {
+      "type": "http",
+      "url": "https://stylek-store.onrender.com/api/mcp",
+      "headers": { "Authorization": "Bearer <MCP_API_KEY>" }
+    }
+  }
+}
+```
+
+Clients that only accept a URL can use `https://stylek-store.onrender.com/api/mcp?key=<MCP_API_KEY>` instead (the key then appears in URLs/logs — prefer the header when possible).
+
+### Operational notes
+
+- **Cold start:** the free Render instance sleeps after 15 min idle; the first MCP request can take ~30–50 s. Clients with short timeouts may need a retry, or upgrade to the $7/mo Starter plan.
+- **Rotating the key:** change `MCP_API_KEY` in Render → Environment and save (Render restarts the service). Generate one with `openssl rand -hex 32` or `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Update your MCP client config afterwards.
+- **Local testing:** add `MCP_API_KEY=...` to `.env.local`, run `npm run dev` (or `npm run build && npm run start`), then POST JSON-RPC (`initialize`, `tools/list`, `tools/call`) with `Accept: application/json, text/event-stream` and the auth header.
+- Write tools act on the live database immediately; treat the key like the admin password.
 
 ---
 
@@ -153,6 +217,7 @@ Nothing in this repo contains secrets; keys never pass through any assistant or 
 | `NEXT_PUBLIC_SITE_URL` | public | Canonical URL for metadata/sitemap (defaults to `http://localhost:3000`) |
 | `NEXT_PUBLIC_WHATSAPP_NUMBER` | public | Digits only for `wa.me`; button hidden when empty; fallback for `/contact` when store settings have no WhatsApp number |
 | `NEXT_PUBLIC_CONTACT_EMAIL` / `NEXT_PUBLIC_CONTACT_PHONE` | public | Footer/contact fallbacks when store settings leave them empty |
+| `MCP_API_KEY` | **server only** | Shared secret for `/api/mcp` (`Authorization: Bearer <key>`, `x-api-key` or `?key=`); endpoint returns `503` when empty |
 
 ---
 
@@ -209,6 +274,7 @@ pod-store/
 │  │  ├─ contact/page.tsx         # Real contact page (channels card + validated message form → contact_messages)
 │  │  ├─ login/page.tsx          # Customer login placeholder (admin uses /admin/login)
 │  │  └─ privacy/ · terms/       # legal drafts
+│  ├─ api/mcp/route.ts            # Stateless Streamable HTTP MCP endpoint (Bearer/x-api-key/?key auth)
 │  └─ admin/                     # Admin dashboard (no storefront chrome, robots noindex)
 │     ├─ layout.tsx              # Admin root layout + metadata
 │     ├─ login/page.tsx          # Admin login (checks is_admin())
@@ -240,6 +306,7 @@ pod-store/
 │  ├─ orders/                    # labels.ts (status/payment enums + Arabic labels, shared with admin)
 │  ├─ studio/                    # types, constants, canvas (layers/schema), garment (printable areas), quality (DPI), preview (offscreen render), fonts, selectors, format, service (uploads + DB + cart manifest)
 │  ├─ contact/                   # types, Zod validation, submitContactMessageAction (inserts contact_messages)
+│  ├─ mcp/                       # auth (constant-time key check), server (McpServer tools), store (service-role reads/writes), helpers
 │  └─ admin/                     # auth (getAdminUser/requireAdminPage), auth-actions, queries (orders/products/settings + signed URLs), product-actions, order-actions, settings-actions, validation, format, types, styles
 ├─ types/
 │  ├─ database.ts                # public schema types (hand-written now, CLI-generated later)
