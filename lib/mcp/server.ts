@@ -35,6 +35,15 @@ import {
   ORDER_STATUSES,
   PAYMENT_STATUSES,
 } from "@/lib/orders/labels";
+import {
+  getTelegramBotInfo,
+  getTelegramConfig,
+  sendTelegramMessage,
+} from "@/lib/telegram/client";
+import {
+  checkStoreHealth,
+  sendStoreReportToTelegram,
+} from "@/lib/telegram/report";
 
 /* ------------------------------------------------------------------ */
 /* Tool result helpers                                                 */
@@ -244,6 +253,7 @@ const INSTRUCTIONS = [
   "Money: tool inputs use USD decimal amounts (e.g. 15.5); tool outputs include both *_usd and integer *_cents.",
   "Product workflow: create_product -> add_product_color -> add_variant (sizes + stock) -> add_product_image.",
   "Read tools are safe to call freely; write tools change the live storefront immediately.",
+  "Telegram tools: send_telegram_report sends the owner a formatted site report (health, orders, stock, messages); send_telegram_message sends a custom message to the owner's configured chat; get_store_health checks the storefront and database only.",
 ].join(" ");
 
 /**
@@ -252,7 +262,7 @@ const INSTRUCTIONS = [
  */
 export function createMcpServer(): McpServer {
   const server = new McpServer(
-    { name: "stylek-store", version: "1.0.0" },
+    { name: "stylek-store", version: "1.1.0" },
     {
       capabilities: { tools: {} },
       instructions: INSTRUCTIONS,
@@ -864,6 +874,154 @@ export function createMcpServer(): McpServer {
       annotations: WRITE,
     },
     async (input) => run(() => updateContactMessage(input)),
+  );
+
+  /* ---------------------------------------------------------------- */
+  /* Telegram notifications                                            */
+  /* ---------------------------------------------------------------- */
+
+  server.registerTool(
+    "get_telegram_status",
+    {
+      title: "Telegram status",
+      description:
+        "Check whether the Telegram bot is configured for the store and verify its token with the Telegram API (getMe). Never returns the bot token.",
+      annotations: READ_ONLY,
+    },
+    async () =>
+      run(async () => {
+        const config = getTelegramConfig();
+        if (!config) {
+          return {
+            configured: false,
+            chat_id: null,
+            bot: null,
+            error:
+              "Telegram is not configured. Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in the server environment.",
+          };
+        }
+        const bot = await getTelegramBotInfo();
+        return {
+          configured: true,
+          chat_id: config.chatId,
+          bot: bot.ok
+            ? {
+                id: bot.id,
+                username: bot.username,
+                first_name: bot.first_name,
+              }
+            : null,
+          token_valid: bot.ok,
+          error: bot.ok ? null : bot.error,
+        };
+      }),
+  );
+
+  server.registerTool(
+    "get_store_health",
+    {
+      title: "Store health check",
+      description:
+        "Check whether the live storefront is working: HTTP status + response time for the home and shop pages plus database connectivity. Returns overall status: ok, degraded or down.",
+      inputSchema: {
+        site_url: z
+          .string()
+          .trim()
+          .url()
+          .max(300)
+          .optional()
+          .describe(
+            "Optional base URL to check (defaults to the store's public site URL).",
+          ),
+      },
+      annotations: { ...READ_ONLY, openWorldHint: true },
+    },
+    async (input) => run(() => checkStoreHealth(input.site_url)),
+  );
+
+  server.registerTool(
+    "send_telegram_report",
+    {
+      title: "Send store report to Telegram",
+      description:
+        "Build the store report (site health, orders and revenue, pending orders, low stock, new contact messages) and send it as a formatted Telegram message to the owner's configured chat. Use get_store_health if you only want to check the site without sending a message.",
+      inputSchema: {
+        language: z
+          .enum(["ar", "en"])
+          .optional()
+          .describe("Report language: ar (Arabic, default) or en (English)."),
+        site_url: z
+          .string()
+          .trim()
+          .url()
+          .max(300)
+          .optional()
+          .describe(
+            "Optional base URL for the health check (defaults to the store's public site URL).",
+          ),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const result = await sendStoreReportToTelegram({
+          language: input.language ?? "ar",
+          siteUrl: input.site_url,
+        });
+        if (!result.sent.ok) {
+          throw new Error(result.sent.error);
+        }
+        return {
+          sent: result.sent,
+          message_text: result.text,
+          report: result.report,
+        };
+      }),
+  );
+
+  server.registerTool(
+    "send_telegram_message",
+    {
+      title: "Send Telegram message",
+      description:
+        "Send a custom text message to the owner's configured Telegram chat (TELEGRAM_CHAT_ID). HTML parse mode is enabled by default; use parse_mode 'none' for plain text.",
+      inputSchema: {
+        text: z
+          .string()
+          .trim()
+          .min(1)
+          .max(4096)
+          .describe("Message text to send (max 4096 characters)."),
+        parse_mode: z
+          .enum(["HTML", "none"])
+          .optional()
+          .describe(
+            "HTML (default) interprets <b>, <i>, <code>, <a href> tags; none sends plain text.",
+          ),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    async (input) =>
+      run(async () => {
+        const sent = await sendTelegramMessage({
+          text: input.text,
+          parseMode: input.parse_mode ?? "HTML",
+        });
+        if (!sent.ok) {
+          throw new Error(sent.error);
+        }
+        return sent;
+      }),
   );
 
   return server;

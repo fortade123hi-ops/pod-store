@@ -109,6 +109,8 @@ Environment variables to set in *Render → Environment* before the first build 
 | `NEXT_PUBLIC_WHATSAPP_NUMBER` | digits only for `wa.me` |
 | `NEXT_PUBLIC_CONTACT_PHONE` / `NEXT_PUBLIC_CONTACT_EMAIL` | footer/contact fallbacks |
 | `MCP_API_KEY` | server-only secret for `/api/mcp` (see below); set it before using MCP clients |
+| `TELEGRAM_BOT_TOKEN` | server-only secret from @BotFather for the MCP Telegram tools |
+| `TELEGRAM_CHAT_ID` | numeric owner/group chat id that receives Telegram reports and messages |
 
 `NEXT_PUBLIC_*` values are inlined at build time, so changing them requires a manual redeploy. Because the service uses the Public Git Repository source, new commits are not auto-deployed — trigger *Manual Deploy → Deploy latest commit* in the Render dashboard after pushing. The free instance sleeps after inactivity; upgrade to the $7/mo Starter plan to keep it always on. `vercel.json` / `.vercelignore` are leftovers and harmless here.
 
@@ -147,6 +149,19 @@ Money inputs are **USD decimal amounts** (e.g. `15.5`, max 2 decimals); outputs 
 | `update_settings` | write | Update settings; `null`/empty clears optional fields |
 | `list_contact_messages` | read | Contact-form messages newest-first with status counts; optional `status`, `limit` |
 | `update_contact_message` | write | Set a message's status to `new`, `read` or `archived` |
+| `get_telegram_status` | read | Whether Telegram is configured + verifies the bot token with `getMe` (never returns the token) |
+| `get_store_health` | read | Checks home + shop pages (HTTP status, response time) and database connectivity → `ok`, `degraded` or `down` |
+| `send_telegram_report` | write | Builds the store report (site health, orders/revenue, low stock, new messages) and sends it to the owner's Telegram chat (`language`: `ar` default or `en`) |
+| `send_telegram_message` | write | Sends a custom message (max 4096 chars, HTML or plain text) to the owner's configured Telegram chat |
+
+### Telegram integration
+
+The Telegram tools use the Bot API directly (`lib/telegram/client.ts`, `lib/telegram/report.ts`) and are configured with two server-only Render environment variables:
+
+- `TELEGRAM_BOT_TOKEN` — token from [@BotFather](https://t.me/BotFather) (`/newbot`). Keep it secret; revoke/regenerate with `/revoke` if leaked.
+- `TELEGRAM_CHAT_ID` — numeric chat id that receives the messages. Send any message to the bot, then open `https://api.telegram.org/bot<token>/getUpdates` and copy `message.chat.id` (or use @userinfobot). For a group, add the bot to the group and use the negative group id.
+
+When either variable is missing, the Telegram tools return a clear "not configured" error while every other MCP tool keeps working. Tokens are never logged or returned in tool output. `send_telegram_report` checks the live site and database in parallel and formats the result as Arabic (default) or English Telegram HTML.
 
 Typical new-product flow: `create_product` → `add_product_color` → `add_variant` (one per size) → `add_product_image`. Deleting a whole product stays in the admin dashboard on purpose.
 
@@ -218,6 +233,8 @@ Nothing in this repo contains secrets; keys never pass through any assistant or 
 | `NEXT_PUBLIC_WHATSAPP_NUMBER` | public | Digits only for `wa.me`; button hidden when empty; fallback for `/contact` when store settings have no WhatsApp number |
 | `NEXT_PUBLIC_CONTACT_EMAIL` / `NEXT_PUBLIC_CONTACT_PHONE` | public | Footer/contact fallbacks when store settings leave them empty |
 | `MCP_API_KEY` | **server only** | Shared secret for `/api/mcp` (`Authorization: Bearer <key>`, `x-api-key` or `?key=`); endpoint returns `503` when empty |
+| `TELEGRAM_BOT_TOKEN` | **server only** | Telegram bot token from @BotFather for the MCP Telegram tools; never logged or returned |
+| `TELEGRAM_CHAT_ID` | **server only** | Numeric chat id that receives Telegram reports/messages from the MCP tools |
 
 ---
 
@@ -307,6 +324,7 @@ pod-store/
 │  ├─ studio/                    # types, constants, canvas (layers/schema), garment (printable areas), quality (DPI), preview (offscreen render), fonts, selectors, format, service (uploads + DB + cart manifest)
 │  ├─ contact/                   # types, Zod validation, submitContactMessageAction (inserts contact_messages)
 │  ├─ mcp/                       # auth (constant-time key check), server (McpServer tools), store (service-role reads/writes), helpers
+│  ├─ telegram/                  # client (Bot API sendMessage/getMe), report (site health + orders/stock/messages report formatting)
 │  └─ admin/                     # auth (getAdminUser/requireAdminPage), auth-actions, queries (orders/products/settings + signed URLs), product-actions, order-actions, settings-actions, validation, format, types, styles
 ├─ types/
 │  ├─ database.ts                # public schema types (hand-written now, CLI-generated later)
