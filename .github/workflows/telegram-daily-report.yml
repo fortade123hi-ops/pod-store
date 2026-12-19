@@ -1,0 +1,26 @@
+name: Telegram daily store report
+
+on:
+  schedule:
+    # 18:00 UTC = 21:00 Damascus (Syria is UTC+3 year-round)
+    - cron: "0 18 * * *"
+  # Allows sending a report right away from the Actions tab.
+  workflow_dispatch:
+
+jobs:
+  send-report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger the store report
+        env:
+          REPORT_CRON_KEY: ${{ secrets.REPORT_CRON_KEY }}
+        run: |
+          if [ -z "$REPORT_CRON_KEY" ]; then
+            echo "REPORT_CRON_KEY repository secret is not set." >&2
+            exit 1
+          fi
+          curl -fsS --max-time 180 --retry 2 --retry-delay 15 \
+            -X POST "https://stylek-store.onrender.com/api/reports/telegram" \
+            -H "Authorization: Bearer $REPORT_CRON_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{"language":"ar"}'

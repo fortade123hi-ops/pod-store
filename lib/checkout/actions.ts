@@ -6,6 +6,7 @@ import { describePlaceOrderError } from "@/lib/checkout/errors";
 import { getCheckoutProvider } from "@/lib/checkout/providers";
 import { placeOrder } from "@/lib/checkout/service";
 import type { PlaceOrderActionResult } from "@/lib/checkout/types";
+import { notifyNewOrder } from "@/lib/telegram/notifications";
 import {
   checkoutFormSchema,
   extractFieldErrors,
@@ -103,6 +104,9 @@ export async function placeOrderAction(
   // Stock was decremented: mark the cached catalog stale so product pages
   // refresh in the background (stale-while-revalidate).
   revalidateTag(CATALOG_CACHE_TAG, "max");
+
+  // Best-effort instant Telegram alert; never throws or blocks a failed order.
+  await notifyNewOrder(result.order.id);
 
   return {
     status: "success",

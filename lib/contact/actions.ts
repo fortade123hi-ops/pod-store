@@ -6,6 +6,7 @@ import {
   extractContactFieldErrors,
 } from "@/lib/contact/validation";
 import { createPublicClient } from "@/lib/supabase/public";
+import { notifyNewContactMessage } from "@/lib/telegram/notifications";
 
 function readString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -82,6 +83,15 @@ export async function submitContactMessageAction(
         "تعذّر إرسال رسالتك حالياً. يرجى المحاولة مرة أخرى أو التواصل معنا عبر واتساب.",
     };
   }
+
+  // Best-effort instant Telegram alert; never throws or blocks the success response.
+  await notifyNewContactMessage({
+    name: parsed.data.name,
+    email: parsed.data.email,
+    phone: parsed.data.phone,
+    subject: parsed.data.subject,
+    message: parsed.data.message,
+  });
 
   return {
     status: "success",

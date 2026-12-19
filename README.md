@@ -111,6 +111,7 @@ Environment variables to set in *Render → Environment* before the first build 
 | `MCP_API_KEY` | server-only secret for `/api/mcp` (see below); set it before using MCP clients |
 | `TELEGRAM_BOT_TOKEN` | server-only secret from @BotFather for the MCP Telegram tools |
 | `TELEGRAM_CHAT_ID` | numeric owner/group chat id that receives Telegram reports and messages |
+| `REPORT_CRON_KEY` | server-only secret for `POST /api/reports/telegram`; stored as a GitHub Actions repository secret of the same name |
 
 `NEXT_PUBLIC_*` values are inlined at build time, so changing them requires a manual redeploy. Because the service uses the Public Git Repository source, new commits are not auto-deployed — trigger *Manual Deploy → Deploy latest commit* in the Render dashboard after pushing. The free instance sleeps after inactivity; upgrade to the $7/mo Starter plan to keep it always on. `vercel.json` / `.vercelignore` are leftovers and harmless here.
 
@@ -162,6 +163,13 @@ The Telegram tools use the Bot API directly (`lib/telegram/client.ts`, `lib/tele
 - `TELEGRAM_CHAT_ID` — numeric chat id that receives the messages. Send any message to the bot, then open `https://api.telegram.org/bot<token>/getUpdates` and copy `message.chat.id` (or use @userinfobot). For a group, add the bot to the group and use the negative group id.
 
 When either variable is missing, the Telegram tools return a clear "not configured" error while every other MCP tool keeps working. Tokens are never logged or returned in tool output. `send_telegram_report` checks the live site and database in parallel and formats the result as Arabic (default) or English Telegram HTML.
+
+#### Automatic reports and instant alerts
+
+- **Daily report:** `.github/workflows/telegram-daily-report.yml` runs every day at **18:00 UTC (21:00 Damascus)** (and on demand from the GitHub *Actions* tab). It `POST`s to `/api/reports/telegram` with `Authorization: Bearer ${{ secrets.REPORT_CRON_KEY }}`; the endpoint builds the same report as `send_telegram_report` and sends it to `TELEGRAM_CHAT_ID`. Add `REPORT_CRON_KEY` as a GitHub repository secret (*Settings → Secrets and variables → Actions*) with the same value as the Render env var. Optional body: `{ "language": "ar" | "en" }`. GitHub may start scheduled runs a few minutes late, and disables schedules in public repos after 60 days without repository activity (re-enable from the Actions tab).
+- **Instant new-order alert:** `placeOrderAction` (`lib/checkout/actions.ts`) calls `notifyNewOrder` after a successful order — order number, customer, phone, city, notes, total, items, and any variants for those products that dropped to ≤ 5 in stock.
+- **Instant contact-message alert:** `submitContactMessageAction` (`lib/contact/actions.ts`) calls `notifyNewContactMessage` after a message is stored.
+- All alerts live in `lib/telegram/notifications.ts`, use a short 6 s timeout and catch every error, so Telegram being down or unconfigured can never fail checkout or the contact form. Success/failure is logged in the Render logs.
 
 Typical new-product flow: `create_product` → `add_product_color` → `add_variant` (one per size) → `add_product_image`. Deleting a whole product stays in the admin dashboard on purpose.
 
@@ -235,6 +243,7 @@ Nothing in this repo contains secrets; keys never pass through any assistant or 
 | `MCP_API_KEY` | **server only** | Shared secret for `/api/mcp` (`Authorization: Bearer <key>`, `x-api-key` or `?key=`); endpoint returns `503` when empty |
 | `TELEGRAM_BOT_TOKEN` | **server only** | Telegram bot token from @BotFather for the MCP Telegram tools; never logged or returned |
 | `TELEGRAM_CHAT_ID` | **server only** | Numeric chat id that receives Telegram reports/messages from the MCP tools |
+| `REPORT_CRON_KEY` | **server only** | Shared secret for `POST /api/reports/telegram` (sent by the daily GitHub Actions workflow) |
 
 ---
 
@@ -292,6 +301,7 @@ pod-store/
 │  │  ├─ login/page.tsx          # Customer login placeholder (admin uses /admin/login)
 │  │  └─ privacy/ · terms/       # legal drafts
 │  ├─ api/mcp/route.ts            # Stateless Streamable HTTP MCP endpoint (Bearer/x-api-key/?key auth)
+│  ├─ api/reports/telegram/route.ts  # Scheduled Telegram report trigger (Bearer REPORT_CRON_KEY)
 │  └─ admin/                     # Admin dashboard (no storefront chrome, robots noindex)
 │     ├─ layout.tsx              # Admin root layout + metadata
 │     ├─ login/page.tsx          # Admin login (checks is_admin())
@@ -324,7 +334,7 @@ pod-store/
 │  ├─ studio/                    # types, constants, canvas (layers/schema), garment (printable areas), quality (DPI), preview (offscreen render), fonts, selectors, format, service (uploads + DB + cart manifest)
 │  ├─ contact/                   # types, Zod validation, submitContactMessageAction (inserts contact_messages)
 │  ├─ mcp/                       # auth (constant-time key check), server (McpServer tools), store (service-role reads/writes), helpers
-│  ├─ telegram/                  # client (Bot API sendMessage/getMe), report (site health + orders/stock/messages report formatting)
+│  ├─ telegram/                  # client (Bot API sendMessage/getMe), report (site health + orders/stock/messages report formatting), notifications (instant order/message alerts), auth (report key)
 │  └─ admin/                     # auth (getAdminUser/requireAdminPage), auth-actions, queries (orders/products/settings + signed URLs), product-actions, order-actions, settings-actions, validation, format, types, styles
 ├─ types/
 │  ├─ database.ts                # public schema types (hand-written now, CLI-generated later)

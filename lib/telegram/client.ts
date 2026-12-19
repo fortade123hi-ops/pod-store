@@ -107,6 +107,8 @@ export async function sendTelegramMessage(input: {
   text: string;
   chatId?: string;
   parseMode?: "HTML" | "none";
+  /** Request timeout in ms (default 15s; instant alerts use a shorter one). */
+  timeoutMs?: number;
 }): Promise<TelegramSendResult> {
   const config = getTelegramConfig();
   if (!config) {
@@ -137,7 +139,7 @@ export async function sendTelegramMessage(input: {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(TELEGRAM_API_TIMEOUT_MS),
+        signal: AbortSignal.timeout(input.timeoutMs ?? TELEGRAM_API_TIMEOUT_MS),
         cache: "no-store",
       },
     );
