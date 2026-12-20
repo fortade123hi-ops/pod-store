@@ -1,5 +1,14 @@
 import Link from "next/link";
-import { BadgeCheck, Banknote, Palette, Ruler } from "lucide-react";
+import {
+  BadgeCheck,
+  Banknote,
+  Palette,
+  Printer,
+  Ruler,
+  ShieldCheck,
+  Shirt,
+  Sparkles,
+} from "lucide-react";
 import { ProductGrid } from "@/components/catalog/ProductGrid";
 import { ProductPurchase } from "@/components/product/ProductPurchase";
 import { Container } from "@/components/ui/Container";
@@ -68,9 +77,52 @@ export function ProductView({
     },
   ];
 
+  const fabricLabel =
+    product.garmentType === "hoodie"
+      ? "قطن مبطّن دافئ"
+      : "قطن مموّش 100%";
+
+  const qualityBadges = [
+    { icon: Shirt, label: fabricLabel },
+    { icon: Printer, label: "طباعة DTF عالية التحمل" },
+    { icon: Sparkles, label: "ألوان ثابتة بعد الغسيل" },
+    { icon: ShieldCheck, label: "استبدال مجاني للعيوب" },
+  ];
+
+  const qualityPoints = [
+    {
+      icon: Shirt,
+      title: "خامة مريحة تدوم طويلاً",
+      description:
+        product.garmentType === "hoodie"
+          ? "هودي بخامة قطنية سميكة ومبطّنة من الداخل تمنحك دفئاً وراحة في أجواء حلب الباردة، مع حياكة متينة تحافظ على شكله بعد الغسيل."
+          : "تيشيرت من القطن المموّش 100% ناعم على البشرة ويتنفّس بسهولة، يحافظ على شكله ولونه بعد الغسيل المتكرر.",
+    },
+    {
+      icon: Printer,
+      title: "طباعة DTF عالية الدقة",
+      description:
+        "نطبع تصميمك بتقنية DTF الحديثة بألوان غنية وتفاصيل حادة، مع ثبات ممتاز للطباعة يتحمّل الغسيل المتكرر دون تشقق أو بهتان.",
+    },
+    {
+      icon: ShieldCheck,
+      title: "فحص يدوي قبل التغليف",
+      description:
+        "نراجع كل قطعة قبل تغليفها للتأكد من سلامة الخياطة ودقة الطباعة والمقاس، وإن وصلك أي عيب في الطباعة أو التصنيع نستبدله مجاناً خلال 48 ساعة.",
+    },
+    {
+      icon: Sparkles,
+      title: "عناية سهلة تطيل عمر القطعة",
+      description:
+        "اغسل القطعة بماء بارد وقلبها للداخل، وتجنّب المبيض والمجفف الحار، واكوِ الطباعة من الجهة الخلفية لتحافظ على جمالها لأطول فترة.",
+    },
+  ];
+
   const specs: Array<{ label: string; value: string }> = [
     { label: "نوع المنتج", value: PRODUCT_KIND_LABELS[product.kind] },
     { label: "نوع القطعة", value: GARMENT_TYPE_LABELS[product.garmentType] },
+    { label: "الخامة", value: fabricLabel },
+    { label: "تقنية الطباعة", value: "طباعة DTF عالية التحمل" },
   ];
   if (product.category) {
     specs.push({ label: "التصنيف", value: product.category.name });
@@ -85,6 +137,10 @@ export function ProductView({
     });
   }
   specs.push({ label: "طريقة الدفع", value: "الدفع عند الاستلام" });
+  specs.push({
+    label: "العناية بالقطعة",
+    value: "غسيل بارد، قلب القطعة، وتجنّب المجفف الحار",
+  });
 
   // Structured data (schema.org Product) for rich search results.
   const productUrl = `${getSiteUrl()}/product/${product.slug}`;
@@ -208,6 +264,42 @@ export function ProductView({
               </p>
             </article>
           ))}
+        </div>
+
+        <div className="mt-4 rounded-3xl border border-border bg-card p-5 sm:p-6">
+          <h3 className="text-lg font-extrabold tracking-tight">
+            لماذا تطمئن لجودة ستايلك؟
+          </h3>
+          <ul className="mt-4 flex flex-wrap gap-2" aria-label="أبرز مواصفات الجودة">
+            {qualityBadges.map((badge) => (
+              <li
+                key={badge.label}
+                className="inline-flex items-center gap-1.5 rounded-full border border-brand/20 bg-brand-soft px-3 py-1.5 text-xs font-bold text-brand"
+              >
+                <badge.icon className="size-3.5" aria-hidden="true" />
+                {badge.label}
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {qualityPoints.map((point) => (
+              <article
+                key={point.title}
+                className="rounded-2xl border border-border bg-muted/40 p-4 sm:p-5"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-background text-brand shadow-sm">
+                    <point.icon className="size-4" aria-hidden="true" />
+                  </span>
+                  <h4 className="font-bold leading-6">{point.title}</h4>
+                </div>
+                <p className="mt-2.5 text-sm leading-7 text-muted-foreground">
+                  {point.description}
+                </p>
+              </article>
+            ))}
+          </div>
         </div>
 
         <div className="mt-4 rounded-3xl border border-border bg-card p-5 sm:p-6">

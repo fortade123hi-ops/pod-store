@@ -22,6 +22,7 @@ export const NAV_LINKS: NavLink[] = [
   { href: "/", label: "الرئيسية" },
   { href: "/shop", label: "المتجر" },
   { href: "/studio", label: "استوديو التصميم" },
+  { href: "/track", label: "تتبّع الطلب" },
 ];
 
 export const FOOTER_HELP_LINKS: NavLink[] = [

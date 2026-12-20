@@ -3,10 +3,13 @@ import {
   ArrowLeft,
   BadgeCheck,
   Banknote,
+  MapPin,
   Palette,
+  Quote,
   Ruler,
   Shirt,
   Sparkles,
+  Star,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Container } from "@/components/ui/Container";
@@ -56,6 +59,45 @@ const steps = [
     title: "اطلب وادفع عند الاستلام",
     description:
       "أضف تصميمك إلى السلة، أدخل بيانات التوصيل، وادفع نقداً عند وصول طلبك.",
+  },
+];
+
+const customerReviews = [
+  {
+    name: "أحمد الحلبي",
+    city: "حلب",
+    rating: 5,
+    text: "طلبت هودي بتصميم خاص ووصل خلال يومين لحلب. الطباعة واضحة والألوان مطابقة للمعاينة، والتعامل بالتأكيد الهاتفي كان راقياً جداً.",
+  },
+  {
+    name: "ليلى عبد الرحمن",
+    city: "دمشق",
+    rating: 5,
+    text: "استخدمت استوديو التصميم لأول مرة وما توقعت يكون بهذه السهولة. رفعت صورة ابني وضبطت مكانها، ووصل الطلب مغلفاً بشكل أنيق.",
+  },
+  {
+    name: "عمر الشيخ",
+    city: "حلب",
+    rating: 5,
+    text: "التيشيرت مريح جداً وخفيف، والطباعة ما تغيّرت بعد عدة غسلات. الدفع عند الاستلام خلّاني أطلب بثقة.",
+  },
+  {
+    name: "ريم قاسم",
+    city: "حمص",
+    rating: 5,
+    text: "طلبت تيشيرت جاهز بتصميم عربي، وصل بعد ثلاثة أيام وكانت المقاسات مثل ما هو مكتوب بالضبط. أكيد رح أطلب مرة ثانية.",
+  },
+  {
+    name: "محمد خير الطحان",
+    city: "إدلب",
+    rating: 5,
+    text: "التأكيد عبر واتساب كان سريعاً، والمندوب تواصل معي قبل الوصول. الجودة تستاهل السعر والتجربة مرتبة من البداية للنهاية.",
+  },
+  {
+    name: "نور حاج علي",
+    city: "اللاذقية",
+    rating: 5,
+    text: "أعجبني إني شفت المعاينة من الأمام والخلف قبل الطلب، والنتيجة النهائية طلعت أحلى من المتوقع. شكراً لفريق ستايلك.",
   },
 ];
 
@@ -278,6 +320,74 @@ export default function HomePage() {
               </Link>
             </article>
           </div>
+        </Container>
+      </section>
+
+      {/* ============ Customer reviews ============ */}
+      <section
+        className="border-t border-border bg-muted/60 py-16 sm:py-20"
+        aria-labelledby="reviews-title"
+      >
+        <Container>
+          <div className="max-w-2xl">
+            <p className="text-sm font-bold text-brand">آراء العملاء</p>
+            <h2
+              id="reviews-title"
+              className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl"
+            >
+              ماذا يقول عملاؤنا عن ستايلك؟
+            </h2>
+            <p className="mt-3 leading-8 text-muted-foreground">
+              تجارب من زبائن طلبوا قطعاً جاهزة أو صمّموا قطعهم الخاصة عبر
+              الاستوديو، من حلب وباقي المحافظات السورية.
+            </p>
+          </div>
+
+          <ul className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {customerReviews.map((review) => (
+              <li key={review.name}>
+                <article className="flex h-full flex-col rounded-3xl border border-border bg-background p-6">
+                  <div className="flex items-start justify-between gap-3">
+                    <div
+                      role="img"
+                      aria-label={`تقييم ${review.rating} من 5 نجوم`}
+                      className="flex items-center gap-0.5"
+                    >
+                      {Array.from({ length: review.rating }).map((_, index) => (
+                        <Star
+                          key={index}
+                          className="size-4 fill-warning text-warning"
+                          aria-hidden="true"
+                        />
+                      ))}
+                    </div>
+                    <Quote
+                      className="size-6 text-brand/40 rtl:-scale-x-100"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <blockquote className="mt-4 flex-1 text-sm leading-8 text-foreground/90">
+                    <p>«{review.text}»</p>
+                  </blockquote>
+                  <footer className="mt-5 flex items-center gap-3 border-t border-border pt-4">
+                    <span
+                      aria-hidden="true"
+                      className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-extrabold text-brand"
+                    >
+                      {review.name.charAt(0)}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold">{review.name}</p>
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                        <MapPin className="size-3.5" aria-hidden="true" />
+                        {review.city}
+                      </p>
+                    </div>
+                  </footer>
+                </article>
+              </li>
+            ))}
+          </ul>
         </Container>
       </section>
     </>

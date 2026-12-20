@@ -1,18 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import {
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
 import {
   CheckCircle2,
+  Download,
   Eye,
   EyeOff,
   Loader2,
   Minus,
   Plus,
+  Redo2,
   ShoppingBag,
   Trash2,
   TriangleAlert,
   Type,
+  Undo2,
   Upload,
 } from "lucide-react";
 import { PriceTag } from "@/components/catalog/PriceTag";
@@ -76,6 +85,8 @@ import { cn } from "@/lib/utils";
 const MAX_LAYERS_PER_SIDE = 40;
 /** `place_order` accepts at most 25 files per custom line (previews + originals). */
 const MAX_IMAGES_TOTAL = 23;
+/** How many undo steps are kept in memory. */
+const MAX_HISTORY = 50;
 
 type StudioWorkspaceProps = {
   /** Blank products that currently have stock, in catalog order. */
@@ -88,6 +99,61 @@ type StudioWorkspaceProps = {
 
 function emptyState(): StudioCanvasState {
   return { version: 1, front: [], back: [] };
+}
+
+type CanvasHistoryState = {
+  past: StudioCanvasState[];
+  present: StudioCanvasState;
+  future: StudioCanvasState[];
+};
+
+type CanvasHistoryAction =
+  | { type: "commit"; update: (state: StudioCanvasState) => StudioCanvasState }
+  | { type: "undo" }
+  | { type: "redo" };
+
+function createCanvasHistory(): CanvasHistoryState {
+  return { past: [], present: emptyState(), future: [] };
+}
+
+/**
+ * Undo/redo history for the canvas. Every mutation goes through a `commit`
+ * action carrying a pure updater; no-op updates don't create history entries
+ * and any new change clears the redo stack.
+ */
+function canvasHistoryReducer(
+  state: CanvasHistoryState,
+  action: CanvasHistoryAction,
+): CanvasHistoryState {
+  switch (action.type) {
+    case "commit": {
+      const next = action.update(state.present);
+      if (next === state.present) return state;
+      return {
+        past: [...state.past, state.present].slice(-MAX_HISTORY),
+        present: next,
+        future: [],
+      };
+    }
+    case "undo": {
+      if (state.past.length === 0) return state;
+      const previous = state.past[state.past.length - 1];
+      return {
+        past: state.past.slice(0, -1),
+        present: previous,
+        future: [state.present, ...state.future].slice(0, MAX_HISTORY),
+      };
+    }
+    case "redo": {
+      if (state.future.length === 0) return state;
+      const [next, ...rest] = state.future;
+      return {
+        past: [...state.past, state.present].slice(-MAX_HISTORY),
+        present: next,
+        future: rest,
+      };
+    }
+  }
 }
 
 function round2(value: number): number {
@@ -161,18 +227,28 @@ export function StudioWorkspace({
   });
 
   const [side, setSide] = useState<StudioSide>("front");
-  const [canvasState, setCanvasState] =
-    useState<StudioCanvasState>(emptyState);
+  const [history, dispatchCanvas] = useReducer(
+    canvasHistoryReducer,
+    null,
+    createCanvasHistory,
+  );
+  const canvasState = history.present;
+  const canUndo = history.past.length > 0;
+  const canRedo = history.future.length > 0;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showGuides, setShowGuides] = useState(true);
   const [quantity, setQuantity] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
   const [added, setAdded] = useState<{ quantity: number } | null>(null);
 
-  // Object URLs created for uploaded images; revoked when leaving the studio
-  // or clearing the canvas (duplicated layers may share one URL).
+  // Object URLs created for uploaded images; revoked when leaving the studio.
+  // Undo/redo and "clear all" keep snapshots that may still reference them, so
+  // they are deliberately kept alive until unmount (duplicated layers may
+  // share one URL).
   const objectUrlsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const urls = objectUrlsRef.current;
@@ -181,6 +257,49 @@ export function StudioWorkspace({
       urls.clear();
     };
   }, []);
+
+  function handleUndo() {
+    if (isSubmitting || !canUndo) return;
+    dispatchCanvas({ type: "undo" });
+    setAdded(null);
+    setActionError(null);
+  }
+
+  function handleRedo() {
+    if (isSubmitting || !canRedo) return;
+    dispatchCanvas({ type: "redo" });
+    setAdded(null);
+    setActionError(null);
+  }
+
+  // Ctrl/Cmd+Z to undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y to redo. Ignored while
+  // typing in form fields so native text editing keeps working there.
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (isSubmitting) return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable ||
+          target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT")
+      ) {
+        return;
+      }
+      event.preventDefault();
+      if (key === "y" || (key === "z" && event.shiftKey)) {
+        handleRedo();
+      } else {
+        handleUndo();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  });
 
   const selectedColor =
     product.colors.find(
@@ -260,39 +379,43 @@ export function StudioWorkspace({
   }
 
   function handleLayerDragEnd(id: string, x: number, y: number) {
-    setCanvasState((previous) =>
-      updateLayerInState(previous, side, id, (layer) => ({
-        ...layer,
-        x: round2(x),
-        y: round2(y),
-      })),
-    );
+    dispatchCanvas({
+      type: "commit",
+      update: (previous) =>
+        updateLayerInState(previous, side, id, (layer) => ({
+          ...layer,
+          x: round2(x),
+          y: round2(y),
+        })),
+    });
     setAdded(null);
   }
 
   function handleLayerTransformEnd(id: string, geometry: LayerGeometry) {
-    setCanvasState((previous) =>
-      updateLayerInState(previous, side, id, (layer) => {
-        if (layer.type === "image") {
-          return withImageGeometry(layer, geometry, area);
-        }
-        const scale = (geometry.scaleX + geometry.scaleY) / 2;
-        const fontSize = clamp(
-          Math.round(layer.fontSize * scale),
-          MIN_TEXT_FONT_SIZE,
-          MAX_TEXT_FONT_SIZE,
-        );
-        return {
-          ...layer,
-          x: round2(geometry.x),
-          y: round2(geometry.y),
-          width: Math.max(8, round2(geometry.width)),
-          height: Math.max(8, round2(geometry.height)),
-          fontSize,
-          rotation: normalizeRotation(geometry.rotation),
-        };
-      }),
-    );
+    dispatchCanvas({
+      type: "commit",
+      update: (previous) =>
+        updateLayerInState(previous, side, id, (layer) => {
+          if (layer.type === "image") {
+            return withImageGeometry(layer, geometry, area);
+          }
+          const scale = (geometry.scaleX + geometry.scaleY) / 2;
+          const fontSize = clamp(
+            Math.round(layer.fontSize * scale),
+            MIN_TEXT_FONT_SIZE,
+            MAX_TEXT_FONT_SIZE,
+          );
+          return {
+            ...layer,
+            x: round2(geometry.x),
+            y: round2(geometry.y),
+            width: Math.max(8, round2(geometry.width)),
+            height: Math.max(8, round2(geometry.height)),
+            fontSize,
+            rotation: normalizeRotation(geometry.rotation),
+          };
+        }),
+    });
     setAdded(null);
   }
 
@@ -349,10 +472,13 @@ export function StudioWorkspace({
         objectUrlsRef.current.add(src);
         remaining -= 1;
         addedCount += 1;
-        setCanvasState((previous) => ({
-          ...previous,
-          [currentSide]: [...previous[currentSide], layer],
-        }));
+        dispatchCanvas({
+          type: "commit",
+          update: (previous) => ({
+            ...previous,
+            [currentSide]: [...previous[currentSide], layer],
+          }),
+        });
         setSelectedId(layer.id);
       } catch {
         URL.revokeObjectURL(src);
@@ -375,10 +501,13 @@ export function StudioWorkspace({
       return;
     }
     const layer = createTextLayer({ area, garmentHex });
-    setCanvasState((previous) => ({
-      ...previous,
-      [side]: [...previous[side], layer],
-    }));
+    dispatchCanvas({
+      type: "commit",
+      update: (previous) => ({
+        ...previous,
+        [side]: [...previous[side], layer],
+      }),
+    });
     setSelectedId(layer.id);
     setAdded(null);
     setActionError(null);
@@ -387,9 +516,11 @@ export function StudioWorkspace({
   function updateSelectedLayer(updater: (layer: StudioLayer) => StudioLayer) {
     if (!selectedLayer) return;
     const id = selectedLayer.id;
-    setCanvasState((previous) =>
-      updateLayerInState(previous, side, id, updater),
-    );
+    dispatchCanvas({
+      type: "commit",
+      update: (previous) =>
+        updateLayerInState(previous, side, id, updater),
+    });
     setAdded(null);
   }
 
@@ -434,18 +565,21 @@ export function StudioWorkspace({
     }
     const copy = duplicateStudioLayer(selectedLayer);
     const sourceId = selectedLayer.id;
-    setCanvasState((previous) => {
-      const current = previous[side];
-      const index = current.findIndex((layer) => layer.id === sourceId);
-      if (index < 0) return previous;
-      return {
-        ...previous,
-        [side]: [
-          ...current.slice(0, index + 1),
-          copy,
-          ...current.slice(index + 1),
-        ],
-      };
+    dispatchCanvas({
+      type: "commit",
+      update: (previous) => {
+        const current = previous[side];
+        const index = current.findIndex((layer) => layer.id === sourceId);
+        if (index < 0) return previous;
+        return {
+          ...previous,
+          [side]: [
+            ...current.slice(0, index + 1),
+            copy,
+            ...current.slice(index + 1),
+          ],
+        };
+      },
     });
     setSelectedId(copy.id);
     setAdded(null);
@@ -455,10 +589,13 @@ export function StudioWorkspace({
   function handleDeleteSelected() {
     if (!selectedLayer) return;
     const id = selectedLayer.id;
-    setCanvasState((previous) => ({
-      ...previous,
-      [side]: previous[side].filter((layer) => layer.id !== id),
-    }));
+    dispatchCanvas({
+      type: "commit",
+      update: (previous) => ({
+        ...previous,
+        [side]: previous[side].filter((layer) => layer.id !== id),
+      }),
+    });
     setSelectedId(null);
     setAdded(null);
   }
@@ -466,30 +603,69 @@ export function StudioWorkspace({
   function handleMoveSelected(direction: "forward" | "backward") {
     if (!selectedLayer) return;
     const id = selectedLayer.id;
-    setCanvasState((previous) => {
-      const current = previous[side];
-      const index = current.findIndex((layer) => layer.id === id);
-      const target = direction === "forward" ? index + 1 : index - 1;
-      if (index < 0 || target < 0 || target >= current.length) return previous;
-      const nextLayers = current.slice();
-      [nextLayers[index], nextLayers[target]] = [
-        nextLayers[target],
-        nextLayers[index],
-      ];
-      return { ...previous, [side]: nextLayers };
+    dispatchCanvas({
+      type: "commit",
+      update: (previous) => {
+        const current = previous[side];
+        const index = current.findIndex((layer) => layer.id === id);
+        const target = direction === "forward" ? index + 1 : index - 1;
+        if (index < 0 || target < 0 || target >= current.length) {
+          return previous;
+        }
+        const nextLayers = current.slice();
+        [nextLayers[index], nextLayers[target]] = [
+          nextLayers[target],
+          nextLayers[index],
+        ];
+        return { ...previous, [side]: nextLayers };
+      },
     });
     setAdded(null);
   }
 
   function handleClearAll() {
     if (!hasLayers || isSubmitting) return;
-    for (const url of objectUrlsRef.current) URL.revokeObjectURL(url);
-    objectUrlsRef.current.clear();
-    setCanvasState(emptyState());
+    dispatchCanvas({ type: "commit", update: () => emptyState() });
     setSelectedId(null);
     setUploadErrors([]);
     setActionError(null);
     setAdded(null);
+  }
+
+  async function handleDownloadPreview() {
+    if (isDownloading || isSubmitting || !hasLayers) return;
+    setIsDownloading(true);
+    setDownloadError(null);
+    try {
+      // Loaded on demand so Konva preview rendering stays out of the initial bundle.
+      const { renderWatermarkedPreview } = await import(
+        "@/lib/studio/preview"
+      );
+      const { blob, filename } = await renderWatermarkedPreview({
+        garmentType: product.garmentType,
+        colorHex: garmentHex,
+        side,
+        layers,
+      });
+      const url = URL.createObjectURL(blob);
+      try {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        link.rel = "noopener";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      } finally {
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    } catch {
+      setDownloadError(
+        "تعذّر تجهيز المعاينة. حاول مرة أخرى بعد لحظات.",
+      );
+    } finally {
+      setIsDownloading(false);
+    }
   }
 
   /* ------------------------------ submit ------------------------------- */
@@ -589,6 +765,36 @@ export function StudioWorkspace({
             <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
+                onClick={handleUndo}
+                disabled={!canUndo || isSubmitting}
+                aria-label="تراجع عن آخر تغيير"
+                title="تراجع (Ctrl+Z)"
+                className={buttonVariants({
+                  variant: "ghost",
+                  size: "sm",
+                  className: "px-3 text-xs",
+                })}
+              >
+                <Undo2 className="size-4 rtl:-scale-x-100" aria-hidden="true" />
+                تراجع
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={!canRedo || isSubmitting}
+                aria-label="إعادة التغيير الذي تم التراجع عنه"
+                title="إعادة (Ctrl+Shift+Z)"
+                className={buttonVariants({
+                  variant: "ghost",
+                  size: "sm",
+                  className: "px-3 text-xs",
+                })}
+              >
+                <Redo2 className="size-4 rtl:-scale-x-100" aria-hidden="true" />
+                إعادة
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowGuides((value) => !value)}
                 aria-pressed={showGuides}
                 className={buttonVariants({
@@ -662,12 +868,41 @@ export function StudioWorkspace({
               <Type className="size-4" aria-hidden="true" />
               إضافة نص
             </button>
+            <button
+              type="button"
+              onClick={handleDownloadPreview}
+              disabled={!hasLayers || isSubmitting || isDownloading}
+              aria-busy={isDownloading}
+              className={buttonVariants({ variant: "outline", size: "md" })}
+            >
+              {isDownloading ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download className="size-4" aria-hidden="true" />
+              )}
+              {isDownloading ? "جارٍ تجهيز المعاينة…" : "تنزيل معاينة"}
+            </button>
           </div>
+
+          {downloadError && (
+            <p
+              role="alert"
+              className="mt-3 flex items-start gap-2 rounded-2xl border border-danger/25 bg-danger/5 px-3.5 py-2.5 text-xs font-semibold leading-6 text-danger"
+            >
+              <TriangleAlert
+                className="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
+              {downloadError}
+            </p>
+          )}
 
           <p className="mt-3 text-xs leading-6 text-muted-foreground">
             الصيغ المقبولة للصور: PNG وJPG حتى 25 ميغابايت للصورة. اسحب العنصر
             داخل المعاينة لتحريكه، واسحب المقابض لتغيير حجمه أو تدويره — تعمل
-            اللمس أيضاً. اضغط على أي عنصر لتحديده وتعديل خصائصه.
+            اللمس أيضاً. اضغط على أي عنصر لتحديده وتعديل خصائصه. زر «تنزيل
+            معاينة» يحفظ صورة PNG منخفضة الدقة بعلامة مائية «ستايلك — معاينة»
+            لمشاركتها مع أصدقائك.
           </p>
         </div>
 
