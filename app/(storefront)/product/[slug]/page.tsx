@@ -9,6 +9,7 @@ import { getCatalog } from "@/lib/catalog/queries";
 import { displaySypRate, getCardImage } from "@/lib/catalog/selectors";
 import { SITE_NAME } from "@/lib/constants";
 import { formatUSD } from "@/lib/format";
+import { getApprovedProductReviews } from "@/lib/reviews/queries";
 
 /**
  * Placeholder param used when the catalog is empty or Supabase is not
@@ -99,11 +100,15 @@ async function ProductDetails({
   const product = products.find((item) => item.slug === slug);
   if (!product) notFound();
 
+  const reviewsResult = await getApprovedProductReviews(product.id);
+  const reviews = reviewsResult.ok ? reviewsResult.data : [];
+
   return (
     <ProductView
       product={product}
       allProducts={products}
       sypRate={displaySypRate(settings)}
+      reviews={reviews}
     />
   );
 }

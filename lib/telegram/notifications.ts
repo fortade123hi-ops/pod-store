@@ -138,6 +138,71 @@ export async function notifyNewOrder(orderId: string): Promise<void> {
 }
 
 /* ------------------------------------------------------------------ */
+/* New review                                                          */
+/* ------------------------------------------------------------------ */
+
+export async function notifyNewReview(input: {
+  authorName: string;
+  rating: number;
+  title: string | null;
+  body: string;
+  productId: string | null;
+}): Promise<void> {
+  if (!isTelegramConfigured()) return;
+  try {
+    let productTitle: string | null = null;
+    if (input.productId) {
+      try {
+        const supabase = createAdminClient();
+        const { data: product } = await supabase
+          .from("products")
+          .select("title")
+          .eq("id", input.productId)
+          .maybeSingle();
+        productTitle = product?.title ?? null;
+      } catch {
+        // Product lookup is optional; still send the alert without it.
+      }
+    }
+
+    const stars = "⭐".repeat(Math.max(1, Math.min(5, input.rating)));
+    const lines: string[] = [];
+    lines.push("🌟 <b>تقييم جديد بانتظار المراجعة</b>");
+    lines.push(`👤 ${escapeTelegramHtml(input.authorName)} — ${stars} (${input.rating}/5)`);
+    lines.push(
+      productTitle
+        ? `👕 المنتج: ${escapeTelegramHtml(productTitle)}`
+        : "🏬 تقييم عام عن المتجر",
+    );
+    if (input.title) {
+      lines.push(`📌 ${escapeTelegramHtml(input.title.slice(0, 120))}`);
+    }
+    lines.push(
+      "",
+      `💬 ${escapeTelegramHtml(input.body.slice(0, 600))}${input.body.length > 600 ? "…" : ""}`,
+    );
+    lines.push("", "راجعه من لوحة التحكم: /admin/reviews");
+
+    const sent = await sendTelegramMessage({
+      text: lines.join("\n"),
+      timeoutMs: ALERT_TIMEOUT_MS,
+    });
+    if (sent.ok) {
+      console.log(
+        `[telegram] new review alert sent (message ${sent.message_id})`,
+      );
+    } else {
+      logFailure("new review", sent.error);
+    }
+  } catch (error) {
+    logFailure(
+      "new review",
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* New contact message                                                 */
 /* ------------------------------------------------------------------ */
 

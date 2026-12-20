@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { ProductGrid } from "@/components/catalog/ProductGrid";
 import { ProductPurchase } from "@/components/product/ProductPurchase";
+import { ReviewCard } from "@/components/reviews/ReviewCard";
+import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { Container } from "@/components/ui/Container";
 import {
   GARMENT_TYPE_LABELS,
@@ -23,6 +25,7 @@ import {
 } from "@/lib/catalog/selectors";
 import type { CatalogProduct } from "@/lib/catalog/types";
 import { SITE_NAME, getSiteUrl } from "@/lib/constants";
+import type { Review } from "@/lib/reviews/types";
 import { serializeJsonLd } from "@/lib/seo";
 
 type ProductViewProps = {
@@ -31,6 +34,8 @@ type ProductViewProps = {
   allProducts: CatalogProduct[];
   /** Effective SYP-per-USD rate for display, or `null` to hide SYP. */
   sypRate: number | null;
+  /** Approved customer reviews for this product. */
+  reviews: Review[];
 };
 
 /** Full product detail page body (server component). */
@@ -38,10 +43,16 @@ export function ProductView({
   product,
   allProducts,
   sypRate,
+  reviews,
 }: ProductViewProps) {
   const isBlank = product.kind === "blank";
   const sizes = getProductSizes(product);
   const related = getRelatedProducts(allProducts, product, 4);
+  const averageRating =
+    reviews.length > 0
+      ? reviews.reduce((sum, review) => sum + review.rating, 0) /
+        reviews.length
+      : 0;
 
   const infoCards = [
     isBlank
@@ -61,7 +72,7 @@ export function ProductView({
       icon: BadgeCheck,
       title: "جودة طباعة عالية",
       description:
-        "نطبع التصميم بدقة عالية على خامات مختارة بعناية لتدوم القطعة طويلاً.",
+        "نطبع التصميم بدقة عالية على خامات مختارة بعناية، مع نصائح عناية تساعد على إطالة عمر القطعة.",
     },
     {
       icon: Ruler,
@@ -77,38 +88,48 @@ export function ProductView({
     },
   ];
 
-  const fabricLabel =
-    product.garmentType === "hoodie"
-      ? "قطن مبطّن دافئ"
-      : "قطن مموّش 100%";
+  // Only state fabric/insulation specifics that the product description itself
+  // supports; everything else stays generic until supplier specs are confirmed.
+  const description = product.description ?? "";
+  const isWarmHoodie =
+    (product.garmentType === "hoodie" ||
+      product.garmentType === "sweatshirt") &&
+    /مبطّن|دافئ/.test(description);
+  const isCotton = /قطن/.test(description);
+  const fabricLabel = isWarmHoodie
+    ? "خامة مبطّنة دافئة"
+    : isCotton
+      ? "خامة قطنية مريحة"
+      : "خامة مختارة بعناية";
 
   const qualityBadges = [
     { icon: Shirt, label: fabricLabel },
-    { icon: Printer, label: "طباعة DTF عالية التحمل" },
-    { icon: Sparkles, label: "ألوان ثابتة بعد الغسيل" },
-    { icon: ShieldCheck, label: "استبدال مجاني للعيوب" },
+    { icon: Printer, label: "طباعة عالية الدقة" },
+    { icon: Sparkles, label: "ألوان تدوم مع العناية المناسبة" },
+    { icon: ShieldCheck, label: "استبدال مجاني للعيوب خلال 48 ساعة" },
   ];
 
   const qualityPoints = [
     {
       icon: Shirt,
-      title: "خامة مريحة تدوم طويلاً",
-      description:
-        product.garmentType === "hoodie"
-          ? "هودي بخامة قطنية سميكة ومبطّنة من الداخل تمنحك دفئاً وراحة في أجواء حلب الباردة، مع حياكة متينة تحافظ على شكله بعد الغسيل."
-          : "تيشيرت من القطن المموّش 100% ناعم على البشرة ويتنفّس بسهولة، يحافظ على شكله ولونه بعد الغسيل المتكرر.",
+      title: "خامة مريحة للاستخدام اليومي",
+      description: isWarmHoodie
+        ? "قطعة بخامة مبطّنة تمنحك دفئاً وراحة في الأجواء الباردة، ومع العناية المناسبة تحافظ على شكلها لأطول فترة."
+        : isCotton
+          ? "قطعة بخامة قطنية مريحة على البشرة ومناسبة للارتداء اليومي، تحافظ على شكلها مع الغسيل اللطيف."
+          : "قطعة بخامة مختارة بعناية ومناسبة للاستخدام اليومي، تحافظ على شكلها مع العناية المناسبة.",
     },
     {
       icon: Printer,
-      title: "طباعة DTF عالية الدقة",
+      title: "طباعة عالية الدقة",
       description:
-        "نطبع تصميمك بتقنية DTF الحديثة بألوان غنية وتفاصيل حادة، مع ثبات ممتاز للطباعة يتحمّل الغسيل المتكرر دون تشقق أو بهتان.",
+        "نطبع تصميمك بدقة عالية وبألوان غنية وتفاصيل واضحة. قد تختلف ألوان الطباعة قليلاً عن ألوان الشاشة، ومع العناية المناسبة تدوم الطباعة لفترة أطول.",
     },
     {
       icon: ShieldCheck,
       title: "فحص يدوي قبل التغليف",
       description:
-        "نراجع كل قطعة قبل تغليفها للتأكد من سلامة الخياطة ودقة الطباعة والمقاس، وإن وصلك أي عيب في الطباعة أو التصنيع نستبدله مجاناً خلال 48 ساعة.",
+        "نراجع كل قطعة قبل تغليفها للتأكد من سلامة الخياطة ودقة الطباعة والمقاس، وإن وصلك أي عيب في الطباعة أو التصنيع فأبلغنا خلال 48 ساعة من الاستلام مع صور توضّح المشكلة لنستبدلها مجاناً.",
     },
     {
       icon: Sparkles,
@@ -122,7 +143,7 @@ export function ProductView({
     { label: "نوع المنتج", value: PRODUCT_KIND_LABELS[product.kind] },
     { label: "نوع القطعة", value: GARMENT_TYPE_LABELS[product.garmentType] },
     { label: "الخامة", value: fabricLabel },
-    { label: "تقنية الطباعة", value: "طباعة DTF عالية التحمل" },
+    { label: "الطباعة", value: "طباعة عالية الدقة" },
   ];
   if (product.category) {
     specs.push({ label: "التصنيف", value: product.category.name });
@@ -317,6 +338,64 @@ export function ProductView({
               </div>
             ))}
           </dl>
+        </div>
+      </section>
+
+      <section
+        aria-labelledby="product-reviews-title"
+        className="mt-14 border-t border-border pt-10"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-brand">آراء العملاء</p>
+            <h2
+              id="product-reviews-title"
+              className="mt-1 text-xl font-extrabold tracking-tight sm:text-2xl"
+            >
+              تقييمات المنتج
+            </h2>
+            {reviews.length > 0 ? (
+              <p className="mt-2 text-sm text-muted-foreground">
+                متوسط التقييم{" "}
+                <span className="font-bold tabular-nums text-foreground">
+                  {averageRating.toFixed(1)}
+                </span>{" "}
+                من 5 ({reviews.length}{" "}
+                {reviews.length === 1 ? "تقييم" : "تقييمات"})
+              </p>
+            ) : (
+              <p className="mt-2 text-sm leading-7 text-muted-foreground">
+                لا توجد تقييمات منشورة لهذا المنتج بعد.
+              </p>
+            )}
+          </div>
+        </div>
+
+        {reviews.length > 0 ? (
+          <ul className="mt-6 grid gap-4 md:grid-cols-2">
+            {reviews.map((review) => (
+              <li key={review.id}>
+                <ReviewCard review={review} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="mt-6 rounded-3xl border border-dashed border-border bg-muted/40 px-6 py-8 text-center">
+            <p className="text-sm font-bold text-foreground">
+              شاركنا رأيك بعد تجربة القطعة
+            </p>
+            <p className="mx-auto mt-1.5 max-w-md text-sm leading-7 text-muted-foreground">
+              اكتب تقييمك أدناه وسيظهر هنا بعد مراجعته من فريق ستايلك.
+            </p>
+          </div>
+        )}
+
+        <div className="mt-8 max-w-2xl">
+          <ReviewForm
+            productId={product.id}
+            heading="قيّم هذا المنتج"
+            description="حدّثنا عن تجربتك مع الخامة والطباعة والمقاس. تُنشر التقييمات بعد مراجعتها من فريق ستايلك."
+          />
         </div>
       </section>
 

@@ -9,6 +9,7 @@ import {
   LogOut,
   Package,
   Settings,
+  Star,
   Store,
   UserRound,
 } from "lucide-react";
@@ -35,6 +36,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin", label: "نظرة عامة", icon: LayoutDashboard, exact: true },
   { href: "/admin/orders", label: "الطلبات", icon: ClipboardList },
   { href: "/admin/products", label: "المنتجات والمخزون", icon: Package },
+  { href: "/admin/reviews", label: "الآراء", icon: Star },
   { href: "/admin/settings", label: "إعدادات المتجر", icon: Settings },
 ];
 

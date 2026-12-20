@@ -54,6 +54,18 @@ const dateTimeFormatter = new Intl.DateTimeFormat("ar-SY-u-nu-latn", {
   timeZone: "Asia/Damascus",
 });
 
+const dateFormatter = new Intl.DateTimeFormat("ar-SY-u-nu-latn", {
+  dateStyle: "medium",
+  timeZone: "Asia/Damascus",
+});
+
+/** Arabic date in Damascus time with Latin digits. */
+export function formatDate(value: string | Date): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  if (Number.isNaN(date.getTime())) return "";
+  return dateFormatter.format(date);
+}
+
 /** Arabic date + time in Damascus time with Latin digits. */
 export function formatDateTime(value: string | Date): string {
   const date = typeof value === "string" ? new Date(value) : value;
