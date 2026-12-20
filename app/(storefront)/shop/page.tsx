@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CatalogEmpty } from "@/components/catalog/CatalogEmpty";
 import { CatalogFilters } from "@/components/catalog/CatalogFilters";
+import { CatalogPagination } from "@/components/catalog/CatalogPagination";
 import { CatalogSkeleton } from "@/components/catalog/CatalogSkeleton";
 import { CatalogUnavailable } from "@/components/catalog/CatalogUnavailable";
 import { ProductGrid } from "@/components/catalog/ProductGrid";
@@ -21,6 +22,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/shop" },
 };
 
+const SHOP_PAGE_SIZE = 12;
+
 /** Filtered catalog: reads `searchParams` and cached catalog inside Suspense. */
 async function CatalogResults({
   searchParams,
@@ -34,6 +37,12 @@ async function CatalogResults({
   const { products, categories, settings } = result.data;
   const filters = parseCatalogFilters(params, categories);
   const filtered = filterCatalogProducts(products, filters);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / SHOP_PAGE_SIZE));
+  const currentPage = Math.min(filters.page, totalPages);
+  const visibleProducts = filtered.slice(
+    (currentPage - 1) * SHOP_PAGE_SIZE,
+    currentPage * SHOP_PAGE_SIZE,
+  );
   const sypRate = displaySypRate(settings);
   const hasActiveFilters = filters.kind !== "all" || filters.category !== null;
 
@@ -68,7 +77,21 @@ async function CatalogResults({
               </span>
             </p>
           </div>
-          <ProductGrid products={filtered} sypRate={sypRate} />
+          <ProductGrid products={visibleProducts} sypRate={sypRate} />
+          <CatalogPagination
+            page={currentPage}
+            totalPages={totalPages}
+            total={filtered.length}
+            pageSize={SHOP_PAGE_SIZE}
+            buildHref={(page) =>
+              buildShopHref({
+                kind: filters.kind,
+                category: filters.category,
+                page,
+              })
+            }
+            className="mt-10"
+          />
         </section>
       )}
     </div>

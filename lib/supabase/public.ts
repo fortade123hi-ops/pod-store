@@ -4,6 +4,7 @@ import {
   createClient as createSupabaseClient,
   type SupabaseClient,
 } from "@supabase/supabase-js";
+import { createFetchWithTimeout } from "@/lib/supabase/fetch";
 import type { Database } from "@/types/database";
 
 /**
@@ -22,6 +23,7 @@ export function createPublicClient(): SupabaseClient<Database> | null {
   if (!url || !anonKey) return null;
 
   return createSupabaseClient<Database>(url, anonKey, {
+    global: { fetch: createFetchWithTimeout(10_000) },
     auth: {
       persistSession: false,
       autoRefreshToken: false,

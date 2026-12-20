@@ -1,8 +1,12 @@
 import "server-only";
 
 import type { ReviewStatus } from "@/lib/reviews/types";
+import { paginationMeta } from "@/lib/pagination";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Tables } from "@/types/database";
+
+const REVIEW_COLUMNS =
+  "id, product_id, user_id, author_name, rating, title, body, status, is_verified_purchase, created_at, updated_at";
 
 /**
  * Privileged review reads for the admin dashboard.
@@ -21,6 +25,11 @@ export type AdminReviewListResult = {
   reviews: AdminReview[];
   counts: Record<ReviewStatus, number>;
   totalReviews: number;
+  page: number;
+  pageSize: number;
+  /** Number of reviews matching the current status filter. */
+  total: number;
+  totalPages: number;
 };
 
 function fail(context: string, message: string): never {
@@ -29,22 +38,36 @@ function fail(context: string, message: string): never {
 }
 
 export async function listAdminReviews(
-  options: { status?: ReviewStatus | null; limit?: number } = {},
+  options: {
+    status?: ReviewStatus | null;
+    limit?: number;
+    page?: number;
+    pageSize?: number;
+  } = {},
 ): Promise<AdminReviewListResult> {
   const supabase = createAdminClient();
+  const pageSize = Math.min(
+    Math.max(options.pageSize ?? options.limit ?? 20, 1),
+    100,
+  );
+  const requestedPage = Math.max(1, options.page ?? 1);
 
-  let query = supabase
-    .from("reviews")
-    .select("*")
-    .order("created_at", { ascending: false });
-  if (options.status) query = query.eq("status", options.status);
+  const buildQuery = (page: number) => {
+    let query = supabase
+      .from("reviews")
+      .select(REVIEW_COLUMNS, { count: "exact" })
+      .order("created_at", { ascending: false });
+    if (options.status) query = query.eq("status", options.status);
+    const from = (page - 1) * pageSize;
+    return query.range(from, from + pageSize - 1);
+  };
 
-  const [reviewsRes, allReviewsRes] = await Promise.all([
-    query.limit(options.limit ?? 200),
+  const [firstRes, allReviewsRes] = await Promise.all([
+    buildQuery(requestedPage),
     supabase.from("reviews").select("id, status"),
   ]);
 
-  if (reviewsRes.error) fail("list reviews", reviewsRes.error.message);
+  if (firstRes.error) fail("list reviews", firstRes.error.message);
   if (allReviewsRes.error) fail("review counts", allReviewsRes.error.message);
 
   const counts: Record<ReviewStatus, number> = {
@@ -58,7 +81,14 @@ export async function listAdminReviews(
     if (row.status in counts) counts[row.status] += 1;
   }
 
-  const rows = reviewsRes.data ?? [];
+  const total = firstRes.count ?? 0;
+  const meta = paginationMeta(requestedPage, pageSize, total);
+  let rows = firstRes.data ?? [];
+  if (meta.page !== requestedPage && total > 0) {
+    const retry = await buildQuery(meta.page);
+    if (retry.error) fail("list reviews", retry.error.message);
+    rows = retry.data ?? [];
+  }
   const productIds = [
     ...new Set(
       rows
@@ -95,5 +125,9 @@ export async function listAdminReviews(
     }),
     counts,
     totalReviews,
+    page: meta.page,
+    pageSize: meta.pageSize,
+    total,
+    totalPages: meta.totalPages,
   };
 }

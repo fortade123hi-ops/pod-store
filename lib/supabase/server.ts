@@ -2,6 +2,7 @@ import "server-only";
 
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { createFetchWithTimeout } from "@/lib/supabase/fetch";
 import type { Database } from "@/types/database";
 
 /**
@@ -21,6 +22,7 @@ export async function createClient() {
   const cookieStore = await cookies();
 
   return createServerClient<Database>(url, anonKey, {
+    global: { fetch: createFetchWithTimeout(15_000) },
     cookies: {
       getAll() {
         return cookieStore.getAll();

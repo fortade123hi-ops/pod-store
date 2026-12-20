@@ -7,6 +7,7 @@ import {
 } from "@/lib/reviews/validation";
 import { createPublicClient } from "@/lib/supabase/public";
 import { notifyNewReview } from "@/lib/telegram/notifications";
+import { runAfterResponse } from "@/lib/utils/after";
 
 function readString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -89,14 +90,16 @@ export async function submitReviewAction(
     };
   }
 
-  // Best-effort instant Telegram alert; never throws or blocks the response.
-  await notifyNewReview({
+  // Best-effort instant Telegram alert after the response is sent; never
+  // throws or blocks the response.
+  const reviewAlert = {
     authorName: parsed.data.author_name,
     rating: parsed.data.rating,
     title: parsed.data.title,
     body: parsed.data.body,
     productId: parsed.data.product_id,
-  });
+  };
+  runAfterResponse(() => notifyNewReview(reviewAlert));
 
   return {
     status: "success",

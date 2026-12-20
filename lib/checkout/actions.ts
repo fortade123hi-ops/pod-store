@@ -7,6 +7,7 @@ import { getCheckoutProvider } from "@/lib/checkout/providers";
 import { placeOrder } from "@/lib/checkout/service";
 import type { PlaceOrderActionResult } from "@/lib/checkout/types";
 import { notifyNewOrder } from "@/lib/telegram/notifications";
+import { runAfterResponse } from "@/lib/utils/after";
 import {
   checkoutFormSchema,
   extractFieldErrors,
@@ -105,8 +106,9 @@ export async function placeOrderAction(
   // refresh in the background (stale-while-revalidate).
   revalidateTag(CATALOG_CACHE_TAG, "max");
 
-  // Best-effort instant Telegram alert; never throws or blocks a failed order.
-  await notifyNewOrder(result.order.id);
+  // Best-effort instant Telegram alert after the response is sent; never
+  // throws or blocks checkout.
+  runAfterResponse(() => notifyNewOrder(result.order.id));
 
   return {
     status: "success",

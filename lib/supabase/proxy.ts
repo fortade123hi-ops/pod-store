@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { createFetchWithTimeout } from "@/lib/supabase/fetch";
 import type { Database } from "@/types/database";
 
 /**
@@ -18,6 +19,7 @@ export async function updateSession(request: NextRequest) {
   if (!url || !anonKey) return supabaseResponse;
 
   const supabase = createServerClient<Database>(url, anonKey, {
+    global: { fetch: createFetchWithTimeout(8_000) },
     cookies: {
       getAll() {
         return request.cookies.getAll();

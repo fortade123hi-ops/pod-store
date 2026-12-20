@@ -7,6 +7,8 @@ export type CatalogFilterState = {
   kind: CatalogKindFilter;
   /** Category slug, or `null` for all categories. */
   category: string | null;
+  /** 1-based results page. */
+  page: number;
 };
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
@@ -33,7 +35,10 @@ export function parseCatalogFilters(
       ? rawCategory
       : null;
 
-  return { kind, category };
+  const rawPage = Number.parseInt(firstValue(searchParams.page) ?? "", 10);
+  const page = Number.isFinite(rawPage) && rawPage > 1 ? Math.min(rawPage, 9999) : 1;
+
+  return { kind, category, page };
 }
 
 export function filterCatalogProducts(
@@ -55,6 +60,7 @@ export function buildShopHref(
   const params = new URLSearchParams();
   if (filters.kind && filters.kind !== "all") params.set("kind", filters.kind);
   if (filters.category) params.set("category", filters.category);
+  if (filters.page && filters.page > 1) params.set("page", String(filters.page));
   const query = params.toString();
   return query ? `/shop?${query}` : "/shop";
 }

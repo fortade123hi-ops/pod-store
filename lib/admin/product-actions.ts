@@ -31,6 +31,7 @@ import {
   formatUsdCentsOrNone,
   notifyStoreChange,
 } from "@/lib/telegram/activity";
+import { runAfterResponse } from "@/lib/utils/after";
 import type { Tables, TablesInsert, TablesUpdate } from "@/types/database";
 
 /* ------------------------------------------------------------------ */
@@ -262,17 +263,19 @@ export async function createProductAction(
     return { status: "error", message: GENERIC_ERROR };
   }
 
-  await notifyStoreChange({
-    icon: "➕",
-    title: "تمت إضافة منتج جديد",
-    source: "admin",
-    details: [
-      { label: "المنتج", value: parsed.data.title },
-      { label: "الرابط", value: parsed.data.slug },
-      { label: "السعر", value: formatUsdCents(parsed.data.base_price) },
-      { label: "الحالة", value: parsed.data.is_active ? "نشط" : "غير نشط" },
-    ],
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "➕",
+      title: "تمت إضافة منتج جديد",
+      source: "admin",
+      details: [
+        { label: "المنتج", value: parsed.data.title },
+        { label: "الرابط", value: parsed.data.slug },
+        { label: "السعر", value: formatUsdCents(parsed.data.base_price) },
+        { label: "الحالة", value: parsed.data.is_active ? "نشط" : "غير نشط" },
+      ],
+    }),
+  );
 
   revalidateCatalog(createdId);
   redirect(`/admin/products/${createdId}?created=1`);
@@ -460,23 +463,25 @@ export async function updateProductAction(
       );
     }
   }
-  await notifyStoreChange({
-    icon: "✏️",
-    title: "تم تعديل منتج",
-    source: "admin",
-    details: [
-      { label: "المنتج", value: nextProduct.title },
-      { label: "السعر", value: formatUsdCents(nextProduct.base_price) },
-      {
-        label: "الحالة",
-        value: nextProduct.is_active ? "نشط" : "غير نشط",
-      },
-    ],
-    lines:
-      productChanges.length > 0
-        ? productChanges
-        : ["تم حفظ بيانات المنتج (بدون تغييرات)."],
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "✏️",
+      title: "تم تعديل منتج",
+      source: "admin",
+      details: [
+        { label: "المنتج", value: nextProduct.title },
+        { label: "السعر", value: formatUsdCents(nextProduct.base_price) },
+        {
+          label: "الحالة",
+          value: nextProduct.is_active ? "نشط" : "غير نشط",
+        },
+      ],
+      lines:
+        productChanges.length > 0
+          ? productChanges
+          : ["تم حفظ بيانات المنتج (بدون تغييرات)."],
+    }),
+  );
 
   revalidateCatalog(productId);
   return { status: "success", message: "تم حفظ بيانات المنتج بنجاح." };
@@ -560,12 +565,14 @@ export async function deleteProductAction(
     };
   }
 
-  await notifyStoreChange({
-    icon: "🗑",
-    title: "تم حذف منتج",
-    source: "admin",
-    details: [{ label: "المنتج", value: productTitle }],
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "🗑",
+      title: "تم حذف منتج",
+      source: "admin",
+      details: [{ label: "المنتج", value: productTitle }],
+    }),
+  );
 
   revalidateCatalog();
   revalidatePath("/admin/products");
@@ -682,19 +689,21 @@ export async function saveColorAction(
     return { status: "error", message: GENERIC_ERROR };
   }
 
-  await notifyStoreChange({
-    icon: "🎨",
-    title: isUpdate ? "تم تعديل لون منتج" : "تمت إضافة لون لمنتج",
-    source: "admin",
-    details: [
-      { label: "المنتج", value: productTitle },
-      {
-        label: "اللون",
-        value: `${parsed.data.name} (${parsed.data.hex_code})`,
-      },
-      { label: "الحالة", value: parsed.data.is_active ? "نشط" : "غير نشط" },
-    ],
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "🎨",
+      title: isUpdate ? "تم تعديل لون منتج" : "تمت إضافة لون لمنتج",
+      source: "admin",
+      details: [
+        { label: "المنتج", value: productTitle },
+        {
+          label: "اللون",
+          value: `${parsed.data.name} (${parsed.data.hex_code})`,
+        },
+        { label: "الحالة", value: parsed.data.is_active ? "نشط" : "غير نشط" },
+      ],
+    }),
+  );
 
   revalidateCatalog(productId);
   return {
@@ -764,15 +773,17 @@ export async function deleteColorAction(
     };
   }
 
-  await notifyStoreChange({
-    icon: "🗑",
-    title: "تم حذف لون من منتج",
-    source: "admin",
-    details: [
-      { label: "المنتج", value: productTitle },
-      { label: "اللون", value: colorName },
-    ],
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "🗑",
+      title: "تم حذف لون من منتج",
+      source: "admin",
+      details: [
+        { label: "المنتج", value: productTitle },
+        { label: "اللون", value: colorName },
+      ],
+    }),
+  );
 
   revalidateCatalog(productId);
   return {
@@ -964,13 +975,14 @@ export async function saveVariantsAction(
   }
 
   if (variantChanges.length > 0 || removedVariants.length > 0) {
-    await notifyStoreChange({
+    const variantAlert = {
       icon: "📦",
       title: "تم تحديث المتغيرات والمخزون",
-      source: "admin",
+      source: "admin" as const,
       details: [{ label: "المنتج", value: productTitle }],
       lines: [...variantChanges, ...removedVariants],
-    });
+    };
+    runAfterResponse(() => notifyStoreChange(variantAlert));
   }
 
   revalidateCatalog(productId);
@@ -1114,25 +1126,27 @@ export async function addVariantAction(
     return { status: "error", message: GENERIC_ERROR };
   }
 
-  await notifyStoreChange({
-    icon: "➕",
-    title: "تمت إضافة متغير لمنتج",
-    source: "admin",
-    details: [
-      { label: "المنتج", value: productTitle },
-      { label: "اللون", value: colorName },
-      { label: "المقاس", value: size },
-      { label: "المخزون", value: String(values.stock_quantity) },
-      ...(values.price_override !== null
-        ? [
-            {
-              label: "السعر الخاص",
-              value: formatUsdCents(values.price_override),
-            },
-          ]
-        : []),
-    ],
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "➕",
+      title: "تمت إضافة متغير لمنتج",
+      source: "admin",
+      details: [
+        { label: "المنتج", value: productTitle },
+        { label: "اللون", value: colorName },
+        { label: "المقاس", value: size },
+        { label: "المخزون", value: String(values.stock_quantity) },
+        ...(values.price_override !== null
+          ? [
+              {
+                label: "السعر الخاص",
+                value: formatUsdCents(values.price_override),
+              },
+            ]
+          : []),
+      ],
+    }),
+  );
 
   revalidateCatalog(product_id);
   return { status: "success", message: "تمت إضافة المتغير بنجاح." };
@@ -1230,15 +1244,17 @@ export async function saveProductImageAction(
     return { status: "error", message: GENERIC_ERROR };
   }
 
-  await notifyStoreChange({
-    icon: "🖼",
-    title: isUpdate ? "تم تعديل صورة منتج" : "تمت إضافة صورة لمنتج",
-    source: "admin",
-    details: [
-      { label: "المنتج", value: productTitle },
-      ...(parsed.data.alt ? [{ label: "الوصف", value: parsed.data.alt }] : []),
-    ],
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "🖼",
+      title: isUpdate ? "تم تعديل صورة منتج" : "تمت إضافة صورة لمنتج",
+      source: "admin",
+      details: [
+        { label: "المنتج", value: productTitle },
+        ...(parsed.data.alt ? [{ label: "الوصف", value: parsed.data.alt }] : []),
+      ],
+    }),
+  );
 
   revalidateCatalog(productId);
   return {
@@ -1400,15 +1416,17 @@ export async function uploadProductImageAction(
     return { status: "error", message: IMAGE_UPLOAD_FAILED_MESSAGE };
   }
 
-  await notifyStoreChange({
-    icon: "🖼",
-    title: "تم رفع صورة جديدة لمنتج",
-    source: "admin",
-    details: [
-      { label: "المنتج", value: productTitle },
-      ...(parsed.data.alt ? [{ label: "الوصف", value: parsed.data.alt }] : []),
-    ],
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "🖼",
+      title: "تم رفع صورة جديدة لمنتج",
+      source: "admin",
+      details: [
+        { label: "المنتج", value: productTitle },
+        ...(parsed.data.alt ? [{ label: "الوصف", value: parsed.data.alt }] : []),
+      ],
+    }),
+  );
 
   revalidateCatalog(productId);
   return {
@@ -1494,12 +1512,14 @@ export async function deleteProductImageAction(
     };
   }
 
-  await notifyStoreChange({
-    icon: "🗑",
-    title: "تم حذف صورة من منتج",
-    source: "admin",
-    details: [{ label: "المنتج", value: productTitle }],
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "🗑",
+      title: "تم حذف صورة من منتج",
+      source: "admin",
+      details: [{ label: "المنتج", value: productTitle }],
+    }),
+  );
 
   revalidateCatalog(productId);
   return { status: "success", message: "تم حذف الصورة بنجاح." };

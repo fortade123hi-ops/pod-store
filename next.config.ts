@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
+    // Serve AVIF first, then WebP, with automatic fallback for older browsers.
+    formats: ["image/avif", "image/webp"],
     // Supabase Storage public URLs (product-images bucket).
     remotePatterns: [
       {

@@ -12,6 +12,7 @@ import {
 } from "@/lib/orders/labels";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notifyStoreChange } from "@/lib/telegram/activity";
+import { runAfterResponse } from "@/lib/utils/after";
 
 function readString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -116,16 +117,17 @@ export async function updateOrderAction(
     }
   }
   if (orderChanges.length > 0) {
-    await notifyStoreChange({
+    const orderAlert = {
       icon: "📦",
       title: "تم تحديث طلب",
-      source: "admin",
+      source: "admin" as const,
       details: [
         { label: "الطلب", value: previousOrder?.order_number ?? order_id },
         { label: "العميل", value: previousOrder?.customer_name ?? "" },
       ],
       lines: orderChanges,
-    });
+    };
+    runAfterResponse(() => notifyStoreChange(orderAlert));
   }
 
   revalidatePath("/admin");

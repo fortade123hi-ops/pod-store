@@ -45,7 +45,27 @@ import {
   formatUsdCentsOrNone,
   notifyStoreChange,
 } from "@/lib/telegram/activity";
+import { runAfterResponse } from "@/lib/utils/after";
 import type { Enums, Tables, TablesInsert, TablesUpdate } from "@/types/database";
+
+/* ------------------------------------------------------------------ */
+/* Explicit column lists (avoid `select("*")` payload bloat)          */
+/* ------------------------------------------------------------------ */
+
+const PRODUCT_COLUMNS =
+  "id, slug, kind, garment_type, category_id, title, description, base_price, compare_at_price, print_file_path, tags, is_featured, is_active, created_at, updated_at";
+const PRODUCT_COLOR_COLUMNS =
+  "id, product_id, name, hex_code, image_path, sort_order, is_active, created_at";
+const PRODUCT_VARIANT_COLUMNS =
+  "id, product_id, color_id, size, sku, price_override, stock_quantity, is_active, created_at, updated_at";
+const PRODUCT_IMAGE_COLUMNS =
+  "id, product_id, storage_path, alt, sort_order, created_at";
+const ORDER_COLUMNS =
+  "id, order_number, user_id, status, payment_method, payment_status, currency, subtotal, shipping_fee, discount_total, total, customer_name, customer_phone, city, address_line, notes, admin_notes, created_at, updated_at";
+const CONTACT_MESSAGE_COLUMNS =
+  "id, name, email, phone, subject, message, status, created_at";
+const STORE_SETTINGS_COLUMNS =
+  "id, store_name, currency, syp_exchange_rate, shipping_fee, free_shipping_threshold, cod_enabled, whatsapp_number, contact_email, contact_phone, updated_at";
 
 /* ------------------------------------------------------------------ */
 /* Shared helpers                                                      */
@@ -574,7 +594,7 @@ export async function listContactMessages(input: {
 
   let query = supabase
     .from("contact_messages")
-    .select("*")
+    .select(CONTACT_MESSAGE_COLUMNS)
     .order("created_at", { ascending: false })
     .limit(limit);
   if (input.status) query = query.eq("status", input.status);
@@ -643,7 +663,7 @@ export async function createProduct(input: CreateProductInput) {
   const { data, error } = await supabase
     .from("products")
     .insert(payload)
-    .select("*")
+    .select(PRODUCT_COLUMNS)
     .single();
 
   if (error) {
@@ -664,17 +684,19 @@ export async function createProduct(input: CreateProductInput) {
   }
   if (!data) throw new Error("Failed to create the product. Please try again.");
 
-  await notifyStoreChange({
-    icon: "➕",
-    title: "تمت إضافة منتج جديد",
-    source: "mcp",
-    details: [
-      { label: "المنتج", value: data.title },
-      { label: "الرابط", value: data.slug },
-      { label: "السعر", value: formatUsdCents(data.base_price) },
-      { label: "الحالة", value: data.is_active ? "نشط" : "غير نشط" },
-    ],
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "➕",
+      title: "تمت إضافة منتج جديد",
+      source: "mcp",
+      details: [
+        { label: "المنتج", value: data.title },
+        { label: "الرابط", value: data.slug },
+        { label: "السعر", value: formatUsdCents(data.base_price) },
+        { label: "الحالة", value: data.is_active ? "نشط" : "غير نشط" },
+      ],
+    }),
+  );
 
   revalidateCatalog(data.id);
   return {
@@ -736,7 +758,7 @@ export async function updateProduct(input: UpdateProductInput) {
   const supabase = createAdminClient();
   const { data: existingRows } = await supabase
     .from("products")
-    .select("*")
+    .select(PRODUCT_COLUMNS)
     .eq("id", productId)
     .maybeSingle();
   const before = existingRows ?? null;
@@ -745,7 +767,7 @@ export async function updateProduct(input: UpdateProductInput) {
     .from("products")
     .update(patch)
     .eq("id", productId)
-    .select("*");
+    .select(PRODUCT_COLUMNS);
 
   if (error) {
     if (error.code === "23505") {
@@ -835,20 +857,22 @@ export async function updateProduct(input: UpdateProductInput) {
   if (productChanges.length === 0) {
     productChanges.push("• تم حفظ بيانات المنتج (بدون تغييرات).");
   }
-  await notifyStoreChange({
-    icon: "✏️",
-    title: "تم تعديل منتج",
-    source: "mcp",
-    details: [
-      { label: "المنتج", value: updated.title },
-      { label: "السعر", value: formatUsdCents(updated.base_price) },
-      {
-        label: "الحالة",
-        value: updated.is_active ? "نشط" : "غير نشط",
-      },
-    ],
-    lines: productChanges,
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "✏️",
+      title: "تم تعديل منتج",
+      source: "mcp",
+      details: [
+        { label: "المنتج", value: updated.title },
+        { label: "السعر", value: formatUsdCents(updated.base_price) },
+        {
+          label: "الحالة",
+          value: updated.is_active ? "نشط" : "غير نشط",
+        },
+      ],
+      lines: productChanges,
+    }),
+  );
 
   revalidateCatalog(productId);
   return { product: mapProductRow(updated), message: "Product updated." };
@@ -884,7 +908,7 @@ export async function addProductColor(input: AddProductColorInput) {
       sort_order: input.sort_order ?? 0,
       is_active: input.is_active ?? true,
     })
-    .select("*")
+    .select(PRODUCT_COLOR_COLUMNS)
     .single();
 
   if (error) {
@@ -904,16 +928,18 @@ export async function addProductColor(input: AddProductColorInput) {
   if (!data) throw new Error("Failed to add the product colour. Please try again.");
 
   const productTitle = await loadProductTitle(supabase, productId);
-  await notifyStoreChange({
-    icon: "🎨",
-    title: "تمت إضافة لون لمنتج",
-    source: "mcp",
-    details: [
-      { label: "المنتج", value: productTitle },
-      { label: "اللون", value: `${data.name} (${data.hex_code})` },
-      { label: "الحالة", value: data.is_active ? "نشط" : "غير نشط" },
-    ],
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "🎨",
+      title: "تمت إضافة لون لمنتج",
+      source: "mcp",
+      details: [
+        { label: "المنتج", value: productTitle },
+        { label: "اللون", value: `${data.name} (${data.hex_code})` },
+        { label: "الحالة", value: data.is_active ? "نشط" : "غير نشط" },
+      ],
+    }),
+  );
 
   revalidateCatalog(productId);
   return {
@@ -949,7 +975,7 @@ export async function addVariant(input: AddVariantInput) {
       sku: emptyToNull(input.sku),
       is_active: input.is_active ?? true,
     })
-    .select("*")
+    .select(PRODUCT_VARIANT_COLUMNS)
     .single();
 
   if (error) {
@@ -974,7 +1000,11 @@ export async function addVariant(input: AddVariantInput) {
   if (!data) throw new Error("Failed to add the variant. Please try again.");
 
   const [colorRes, productRes] = await Promise.all([
-    supabase.from("product_colors").select("*").eq("id", colorId).maybeSingle(),
+    supabase
+      .from("product_colors")
+      .select(PRODUCT_COLOR_COLUMNS)
+      .eq("id", colorId)
+      .maybeSingle(),
     supabase
       .from("products")
       .select("title, base_price")
@@ -982,26 +1012,28 @@ export async function addVariant(input: AddVariantInput) {
       .maybeSingle(),
   ]);
 
-  await notifyStoreChange({
-    icon: "➕",
-    title: "تمت إضافة متغير لمنتج",
-    source: "mcp",
-    details: [
-      { label: "المنتج", value: productRes.data?.title ?? "منتج" },
-      { label: "اللون", value: colorRes.data?.name ?? "لون" },
-      { label: "المقاس", value: data.size },
-      { label: "المخزون", value: String(data.stock_quantity) },
-      ...(data.price_override !== null
-        ? [
-            {
-              label: "السعر الخاص",
-              value: formatUsdCents(data.price_override),
-            },
-          ]
-        : []),
-      { label: "الحالة", value: data.is_active ? "نشط" : "متوقف" },
-    ],
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "➕",
+      title: "تمت إضافة متغير لمنتج",
+      source: "mcp",
+      details: [
+        { label: "المنتج", value: productRes.data?.title ?? "منتج" },
+        { label: "اللون", value: colorRes.data?.name ?? "لون" },
+        { label: "المقاس", value: data.size },
+        { label: "المخزون", value: String(data.stock_quantity) },
+        ...(data.price_override !== null
+          ? [
+              {
+                label: "السعر الخاص",
+                value: formatUsdCents(data.price_override),
+              },
+            ]
+          : []),
+        { label: "الحالة", value: data.is_active ? "نشط" : "متوقف" },
+      ],
+    }),
+  );
 
   revalidateCatalog(productId);
   return {
@@ -1028,7 +1060,7 @@ export async function updateVariant(input: UpdateVariantInput) {
 
   const { data: existing, error: loadError } = await supabase
     .from("product_variants")
-    .select("*")
+    .select(PRODUCT_VARIANT_COLUMNS)
     .eq("id", variantId)
     .maybeSingle();
   if (loadError) fail("load variant", loadError);
@@ -1054,7 +1086,7 @@ export async function updateVariant(input: UpdateVariantInput) {
     .from("product_variants")
     .update(patch)
     .eq("id", variantId)
-    .select("*")
+    .select(PRODUCT_VARIANT_COLUMNS)
     .single();
 
   if (error) {
@@ -1071,7 +1103,7 @@ export async function updateVariant(input: UpdateVariantInput) {
   const [colorRes, productRes] = await Promise.all([
     supabase
       .from("product_colors")
-      .select("*")
+      .select(PRODUCT_COLOR_COLUMNS)
       .eq("id", data.color_id)
       .maybeSingle(),
     supabase
@@ -1101,17 +1133,19 @@ export async function updateVariant(input: UpdateVariantInput) {
     );
   }
   if (variantChanges.length > 0) {
-    await notifyStoreChange({
-      icon: "📦",
-      title: "تم تعديل متغير منتج",
-      source: "mcp",
-      details: [
-        { label: "المنتج", value: productRes.data?.title ?? "منتج" },
-        { label: "اللون", value: colorRes.data?.name ?? "لون" },
-        { label: "المقاس", value: data.size },
-      ],
-      lines: variantChanges,
-    });
+    runAfterResponse(() =>
+      notifyStoreChange({
+        icon: "📦",
+        title: "تم تعديل متغير منتج",
+        source: "mcp",
+        details: [
+          { label: "المنتج", value: productRes.data?.title ?? "منتج" },
+          { label: "اللون", value: colorRes.data?.name ?? "لون" },
+          { label: "المقاس", value: data.size },
+        ],
+        lines: variantChanges,
+      }),
+    );
   }
 
   revalidateCatalog(data.product_id);
@@ -1168,7 +1202,7 @@ export async function addProductImage(input: AddProductImageInput) {
       alt: emptyToNull(input.alt),
       sort_order: input.sort_order ?? 0,
     })
-    .select("*")
+    .select(PRODUCT_IMAGE_COLUMNS)
     .single();
 
   if (insertError || !image) {
@@ -1185,15 +1219,17 @@ export async function addProductImage(input: AddProductImageInput) {
     throw new Error("Failed to save the image record. Please try again.");
   }
 
-  await notifyStoreChange({
-    icon: "🖼",
-    title: "تمت إضافة صورة لمنتج",
-    source: "mcp",
-    details: [
-      { label: "المنتج", value: product.title },
-      ...(image.alt ? [{ label: "الوصف", value: image.alt }] : []),
-    ],
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "🖼",
+      title: "تمت إضافة صورة لمنتج",
+      source: "mcp",
+      details: [
+        { label: "المنتج", value: product.title },
+        ...(image.alt ? [{ label: "الوصف", value: image.alt }] : []),
+      ],
+    }),
+  );
 
   revalidateCatalog(productId);
   return {
@@ -1216,7 +1252,7 @@ export async function deleteProductImage(input: { image_id: string }) {
 
   const { data: rows, error: loadError } = await supabase
     .from("product_images")
-    .select("*")
+    .select(PRODUCT_IMAGE_COLUMNS)
     .eq("id", imageId);
   if (loadError) fail("load product image", loadError);
   const image = rows?.[0];
@@ -1250,12 +1286,14 @@ export async function deleteProductImage(input: { image_id: string }) {
   }
 
   const productTitle = await loadProductTitle(supabase, image.product_id);
-  await notifyStoreChange({
-    icon: "🗑",
-    title: "تم حذف صورة من منتج",
-    source: "mcp",
-    details: [{ label: "المنتج", value: productTitle }],
-  });
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "🗑",
+      title: "تم حذف صورة من منتج",
+      source: "mcp",
+      details: [{ label: "المنتج", value: productTitle }],
+    }),
+  );
 
   revalidateCatalog(image.product_id);
   return {
@@ -1287,7 +1325,7 @@ export async function updateOrder(input: UpdateOrderInput) {
     const orderId = requireUuid(input.order_id, "order_id");
     const { data, error } = await supabase
       .from("orders")
-      .select("*")
+      .select(ORDER_COLUMNS)
       .eq("id", orderId)
       .maybeSingle();
     if (error) fail("load order", error);
@@ -1297,7 +1335,7 @@ export async function updateOrder(input: UpdateOrderInput) {
     const orderNumber = input.order_number.trim();
     const { data, error } = await supabase
       .from("orders")
-      .select("*")
+      .select(ORDER_COLUMNS)
       .eq("order_number", orderNumber)
       .maybeSingle();
     if (error) fail("load order", error);
@@ -1328,7 +1366,7 @@ export async function updateOrder(input: UpdateOrderInput) {
     .from("orders")
     .update(patch)
     .eq("id", order.id)
-    .select("*");
+    .select(ORDER_COLUMNS);
   if (updateError) {
     fail("update order", updateError, "Failed to update the order. Please try again.");
   }
@@ -1350,16 +1388,18 @@ export async function updateOrder(input: UpdateOrderInput) {
     orderChanges.push("• الملاحظات الداخلية: تم التحديث");
   }
   if (orderChanges.length > 0) {
-    await notifyStoreChange({
-      icon: "📦",
-      title: "تم تحديث طلب",
-      source: "mcp",
-      details: [
-        { label: "الطلب", value: updated.order_number },
-        { label: "العميل", value: updated.customer_name },
-      ],
-      lines: orderChanges,
-    });
+    runAfterResponse(() =>
+      notifyStoreChange({
+        icon: "📦",
+        title: "تم تحديث طلب",
+        source: "mcp",
+        details: [
+          { label: "الطلب", value: updated.order_number },
+          { label: "العميل", value: updated.customer_name },
+        ],
+        lines: orderChanges,
+      }),
+    );
   }
 
   revalidateAdminPaths(["/admin", "/admin/orders", `/admin/orders/${order.id}`]);
@@ -1483,7 +1523,7 @@ export async function updateSettings(input: UpdateSettingsInput) {
     .from("store_settings")
     .update(next)
     .eq("id", 1)
-    .select("*")
+    .select(STORE_SETTINGS_COLUMNS)
     .single();
   if (error) {
     fail("update store settings", error, "Failed to update store settings. Please try again.");
@@ -1537,12 +1577,14 @@ export async function updateSettings(input: UpdateSettingsInput) {
     );
   }
   if (settingsChanges.length > 0) {
-    await notifyStoreChange({
-      icon: "⚙️",
-      title: "تم تحديث إعدادات المتجر",
-      source: "mcp",
-      lines: settingsChanges,
-    });
+    runAfterResponse(() =>
+      notifyStoreChange({
+        icon: "⚙️",
+        title: "تم تحديث إعدادات المتجر",
+        source: "mcp",
+        lines: settingsChanges,
+      }),
+    );
   }
 
   revalidateCatalog();
@@ -1579,7 +1621,7 @@ export async function updateContactMessage(input: {
     .from("contact_messages")
     .update({ status: input.status })
     .eq("id", messageId)
-    .select("*");
+    .select(CONTACT_MESSAGE_COLUMNS);
   if (error) {
     fail(
       "update contact message",
@@ -1593,18 +1635,20 @@ export async function updateContactMessage(input: {
   }
 
   if (previousStatus !== message.status) {
-    await notifyStoreChange({
-      icon: "✉️",
-      title: "تم تحديث حالة رسالة تواصل",
-      source: "mcp",
-      details: [
-        { label: "المرسل", value: message.name },
-        ...(message.subject ? [{ label: "الموضوع", value: message.subject }] : []),
-      ],
-      lines: [
-        `• الحالة: ${CONTACT_STATUS_LABELS[previousStatus]} → ${CONTACT_STATUS_LABELS[message.status]}`,
-      ],
-    });
+    runAfterResponse(() =>
+      notifyStoreChange({
+        icon: "✉️",
+        title: "تم تحديث حالة رسالة تواصل",
+        source: "mcp",
+        details: [
+          { label: "المرسل", value: message.name },
+          ...(message.subject ? [{ label: "الموضوع", value: message.subject }] : []),
+        ],
+        lines: [
+          `• الحالة: ${CONTACT_STATUS_LABELS[previousStatus]} → ${CONTACT_STATUS_LABELS[message.status]}`,
+        ],
+      }),
+    );
   }
 
   revalidateAdminPaths(["/admin"]);

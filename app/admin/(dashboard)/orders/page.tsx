@@ -8,6 +8,7 @@ import {
   Search,
 } from "lucide-react";
 import { AdminEmptyState } from "@/components/admin/AdminEmptyState";
+import { AdminPagination } from "@/components/admin/AdminPagination";
 import { AdminPageSkeleton } from "@/components/admin/AdminSkeletons";
 import {
   OrderStatusBadge,
@@ -23,6 +24,7 @@ import {
   ORDER_STATUS_LABELS,
   type OrderStatus,
 } from "@/lib/orders/labels";
+import { parsePageParam } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -40,10 +42,14 @@ function readParam(value: string | string[] | undefined): string {
 function buildOrdersHref(options: {
   status?: OrderStatus | null;
   q?: string;
+  page?: number;
 }): string {
   const params = new URLSearchParams();
   if (options.status) params.set("status", options.status);
   if (options.q) params.set("q", options.q);
+  if (options.page && options.page > 1) {
+    params.set("page", String(options.page));
+  }
   const query = params.toString();
   return query ? `/admin/orders?${query}` : "/admin/orders";
 }
@@ -59,16 +65,30 @@ async function OrdersContent({
     ? (rawStatus as OrderStatus)
     : null;
   const q = readParam(params.q).trim().slice(0, 100);
+  const requestedPage = parsePageParam(params.page);
 
   const [result, settings] = await Promise.all([
-    listAdminOrders({ status, search: q || null }),
+    listAdminOrders({
+      status,
+      search: q || null,
+      page: requestedPage,
+      pageSize: 20,
+    }),
     getAdminSettings(),
   ]);
   const sypRate =
     settings && settings.syp_exchange_rate > 0
       ? settings.syp_exchange_rate
       : null;
-  const { orders, counts, totalOrders } = result;
+  const {
+    orders,
+    counts,
+    totalOrders,
+    page: currentPage,
+    pageSize,
+    total,
+    totalPages,
+  } = result;
   const hasFilters = status !== null || q !== "";
 
   const tabs: Array<{ value: OrderStatus | null; label: string; count: number }> = [
@@ -205,10 +225,9 @@ async function OrdersContent({
       ) : (
         <>
           <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
-            عرض{" "}
-            <span className="tabular-nums text-foreground">{orders.length}</span>{" "}
-            {orders.length === 1 ? "طلب" : "طلبات"}
-            {hasFilters ? " مطابق للتصفية الحالية" : ""}
+            عدد الطلبات المطابقة:{" "}
+            <span className="tabular-nums text-foreground">{total}</span>
+            {hasFilters ? " (بحسب التصفية الحالية)" : ""}
           </p>
 
           {/* Desktop table */}
@@ -382,6 +401,17 @@ async function OrdersContent({
               </li>
             ))}
           </ul>
+
+          <AdminPagination
+            page={currentPage}
+            totalPages={totalPages}
+            total={total}
+            pageSize={pageSize}
+            itemLabel="طلب"
+            buildHref={(page) =>
+              buildOrdersHref({ status, q: q || undefined, page })
+            }
+          />
         </>
       )}
     </div>

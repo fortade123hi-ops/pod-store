@@ -11,6 +11,7 @@ import {
   formatUsdCentsOrNone,
   notifyStoreChange,
 } from "@/lib/telegram/activity";
+import { runAfterResponse } from "@/lib/utils/after";
 
 function readString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -191,12 +192,13 @@ export async function updateSettingsAction(
     }
   }
   if (settingsChanges.length > 0) {
-    await notifyStoreChange({
+    const settingsAlert = {
       icon: "⚙️",
       title: "تم تحديث إعدادات المتجر",
-      source: "admin",
+      source: "admin" as const,
       lines: settingsChanges,
-    });
+    };
+    runAfterResponse(() => notifyStoreChange(settingsAlert));
   }
 
   // Storefront reads live in the cached catalog (tagged "catalog"); mark it

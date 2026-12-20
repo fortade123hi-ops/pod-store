@@ -15,7 +15,13 @@ import { AdminPageSkeleton } from "@/components/admin/AdminSkeletons";
 import { OrderStatusBadge } from "@/components/admin/StatusBadge";
 import { buttonVariants } from "@/components/ui/button";
 import { requireAdminPage } from "@/lib/admin/auth";
-import { LOW_STOCK_THRESHOLD, listAdminOrders, listAdminLowStockVariants, listAdminProducts, getAdminSettings } from "@/lib/admin/queries";
+import {
+  LOW_STOCK_THRESHOLD,
+  getAdminProductSummary,
+  getAdminSettings,
+  listAdminLowStockVariants,
+  listAdminOrders,
+} from "@/lib/admin/queries";
 import { adminCardClass } from "@/lib/admin/styles";
 import { formatDateTime, formatSYP, formatUSD } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -47,18 +53,16 @@ async function OverviewContent() {
   // Guard this page's own data reads; do not rely on the layout alone.
   await requireAdminPage();
 
-  const [ordersResult, products, lowStock, settings] = await Promise.all([
+  const [ordersResult, productStats, lowStock, settings] = await Promise.all([
     listAdminOrders({ limit: 6 }),
-    listAdminProducts(),
+    getAdminProductSummary(),
     listAdminLowStockVariants(6),
     getAdminSettings(),
   ]);
 
-  const activeProducts = products.filter((product) => product.is_active).length;
-  const lowStockTotal = products.reduce(
-    (sum, product) => sum + product.low_stock_count,
-    0,
-  );
+  const activeProducts = productStats.activeProducts;
+  const totalProducts = productStats.totalProducts;
+  const lowStockTotal = productStats.lowStockCount;
   const pendingCount = ordersResult.counts.pending;
   const latestOrders = ordersResult.orders;
 
@@ -81,7 +85,7 @@ async function OverviewContent() {
     },
     {
       label: "المنتجات النشطة",
-      value: `${activeProducts} / ${products.length}`,
+      value: `${activeProducts} / ${totalProducts}`,
       hint: "منتج ظاهر في المتجر من أصل كل المنتجات",
       href: "/admin/products",
       icon: Shirt,

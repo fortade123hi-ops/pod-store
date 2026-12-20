@@ -1,6 +1,7 @@
 "use client";
 
 import { createBrowserClient } from "@supabase/ssr";
+import { createFetchWithTimeout } from "@/lib/supabase/fetch";
 import type { Database } from "@/types/database";
 
 /**
@@ -18,5 +19,7 @@ export function createClient() {
     );
   }
 
-  return createBrowserClient<Database>(url, anonKey);
+  return createBrowserClient<Database>(url, anonKey, {
+    global: { fetch: createFetchWithTimeout(15_000) },
+  });
 }

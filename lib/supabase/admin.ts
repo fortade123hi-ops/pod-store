@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { createFetchWithTimeout } from "@/lib/supabase/fetch";
 import type { Database } from "@/types/database";
 
 /**
@@ -21,6 +22,9 @@ export function createAdminClient() {
   }
 
   return createSupabaseClient<Database>(url, serviceRoleKey, {
+    // Admin client also handles image uploads/signed URLs, so allow a bit
+    // more time than public reads while still bounding stalled requests.
+    global: { fetch: createFetchWithTimeout(30_000) },
     auth: {
       persistSession: false,
       autoRefreshToken: false,

@@ -7,6 +7,7 @@ import { REVIEWS_CACHE_TAG } from "@/lib/reviews/queries";
 import type { ReviewStatus } from "@/lib/reviews/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notifyStoreChange } from "@/lib/telegram/activity";
+import { runAfterResponse } from "@/lib/utils/after";
 
 const INVALID_ID_MESSAGE =
   "معرّف التقييم غير صالح. يرجى تحديث الصفحة والمحاولة مرة أخرى.";
@@ -129,13 +130,16 @@ async function moderateReview(
 
   const approved = nextStatus === "approved";
   if (existing) {
-    const summary = await loadReviewSummary(existing);
-    await notifyStoreChange({
-      icon: approved ? "⭐" : "🚫",
-      title: approved ? "تم نشر تقييم عميل" : "تم رفض تقييم عميل",
-      source: "admin",
-      details: summary.details,
-      lines: summary.lines,
+    const review = existing;
+    runAfterResponse(async () => {
+      const summary = await loadReviewSummary(review);
+      await notifyStoreChange({
+        icon: approved ? "⭐" : "🚫",
+        title: approved ? "تم نشر تقييم عميل" : "تم رفض تقييم عميل",
+        source: "admin",
+        details: summary.details,
+        lines: summary.lines,
+      });
     });
   }
 
@@ -215,13 +219,16 @@ export async function deleteReviewAction(
   }
 
   if (existing) {
-    const summary = await loadReviewSummary(existing);
-    await notifyStoreChange({
-      icon: "🗑️",
-      title: "تم حذف تقييم عميل",
-      source: "admin",
-      details: summary.details,
-      lines: summary.lines,
+    const review = existing;
+    runAfterResponse(async () => {
+      const summary = await loadReviewSummary(review);
+      await notifyStoreChange({
+        icon: "🗑️",
+        title: "تم حذف تقييم عميل",
+        source: "admin",
+        details: summary.details,
+        lines: summary.lines,
+      });
     });
   }
 

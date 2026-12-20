@@ -5,6 +5,7 @@ import type { AdminActionState } from "@/lib/admin/types";
 import { adminLoginSchema, firstFieldErrors } from "@/lib/admin/validation";
 import { createClient } from "@/lib/supabase/server";
 import { notifyStoreChange } from "@/lib/telegram/activity";
+import { runAfterResponse } from "@/lib/utils/after";
 
 function readString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -87,12 +88,15 @@ export async function loginAction(
     };
   }
 
-  await notifyStoreChange({
-    icon: "🔐",
-    title: "تسجيل دخول إلى لوحة التحكم",
-    source: "admin",
-    details: [{ label: "البريد الإلكتروني", value: parsed.data.email }],
-  });
+  const loginEmail = parsed.data.email;
+  runAfterResponse(() =>
+    notifyStoreChange({
+      icon: "🔐",
+      title: "تسجيل دخول إلى لوحة التحكم",
+      source: "admin",
+      details: [{ label: "البريد الإلكتروني", value: loginEmail }],
+    }),
+  );
 
   redirect("/admin");
 }

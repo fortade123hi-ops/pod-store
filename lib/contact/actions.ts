@@ -7,6 +7,7 @@ import {
 } from "@/lib/contact/validation";
 import { createPublicClient } from "@/lib/supabase/public";
 import { notifyNewContactMessage } from "@/lib/telegram/notifications";
+import { runAfterResponse } from "@/lib/utils/after";
 
 function readString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -84,14 +85,16 @@ export async function submitContactMessageAction(
     };
   }
 
-  // Best-effort instant Telegram alert; never throws or blocks the success response.
-  await notifyNewContactMessage({
+  // Best-effort instant Telegram alert after the response is sent; never
+  // throws or blocks the success response.
+  const contactMessage = {
     name: parsed.data.name,
     email: parsed.data.email,
     phone: parsed.data.phone,
     subject: parsed.data.subject,
     message: parsed.data.message,
-  });
+  };
+  runAfterResponse(() => notifyNewContactMessage(contactMessage));
 
   return {
     status: "success",

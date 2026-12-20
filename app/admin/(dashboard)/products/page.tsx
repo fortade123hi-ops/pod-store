@@ -13,12 +13,14 @@ import {
 } from "lucide-react";
 import { AdminAlert } from "@/components/admin/AdminAlert";
 import { AdminEmptyState } from "@/components/admin/AdminEmptyState";
+import { AdminPagination } from "@/components/admin/AdminPagination";
 import { AdminPageSkeleton } from "@/components/admin/AdminSkeletons";
 import { buttonVariants } from "@/components/ui/button";
 import { requireAdminPage } from "@/lib/admin/auth";
 import {
+  getAdminProductSummary,
   getAdminSettings,
-  listAdminProducts,
+  listAdminProductsPage,
   LOW_STOCK_THRESHOLD,
   type AdminProductListItem,
 } from "@/lib/admin/queries";
@@ -29,6 +31,7 @@ import {
 } from "@/lib/catalog/constants";
 import { productImageUrl } from "@/lib/catalog/images";
 import { formatSYP, formatUSD } from "@/lib/format";
+import { parsePageParam } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -142,35 +145,36 @@ async function ProductsContent({
 
   const params = await searchParams;
   const wasDeleted = readParam(params.deleted) === "1";
+  const requestedPage = parsePageParam(params.page);
 
-  const [products, settings] = await Promise.all([
-    listAdminProducts(),
+  const [result, stats, settings] = await Promise.all([
+    listAdminProductsPage({ page: requestedPage, pageSize: 12 }),
+    getAdminProductSummary(),
     getAdminSettings(),
   ]);
+  const {
+    products,
+    page: currentPage,
+    pageSize,
+    total,
+    totalPages,
+  } = result;
   const sypRate =
     settings && settings.syp_exchange_rate > 0
       ? settings.syp_exchange_rate
       : null;
 
-  const activeCount = products.filter((product) => product.is_active).length;
-  const lowStockCount = products.reduce(
-    (sum, product) => sum + product.low_stock_count,
-    0,
-  );
-  const totalStock = products.reduce(
-    (sum, product) => sum + product.total_stock,
-    0,
-  );
+  const lowStockCount = stats.lowStockCount;
 
   const summary = [
-    { label: "كل المنتجات", value: products.length },
-    { label: "منتجات نشطة", value: activeCount },
+    { label: "كل المنتجات", value: stats.totalProducts },
+    { label: "منتجات نشطة", value: stats.activeProducts },
     {
       label: "متغيرات منخفضة المخزون",
       value: lowStockCount,
       warn: lowStockCount > 0,
     },
-    { label: "إجمالي القطع في المخزون", value: totalStock },
+    { label: "إجمالي القطع في المخزون", value: stats.totalStock },
   ];
 
   return (
@@ -512,11 +516,18 @@ async function ProductsContent({
             ))}
           </ul>
 
-          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-            <p>
-              عرض {products.length}{" "}
-              {products.length === 1 ? "منتج" : "منتجاً"} في الكتالوج.
-            </p>
+          <AdminPagination
+            page={currentPage}
+            totalPages={totalPages}
+            total={total}
+            pageSize={pageSize}
+            itemLabel="منتج"
+            buildHref={(page) =>
+              page > 1 ? `/admin/products?page=${page}` : "/admin/products"
+            }
+          />
+
+          <div className="flex items-center justify-end gap-3 text-xs text-muted-foreground">
             <Link
               href="/admin/products/new"
               className="inline-flex items-center gap-1.5 font-bold text-brand hover:underline"

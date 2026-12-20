@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { AdminEmptyState } from "@/components/admin/AdminEmptyState";
+import { AdminPagination } from "@/components/admin/AdminPagination";
 import { AdminPageSkeleton } from "@/components/admin/AdminSkeletons";
 import { InlineActionForm } from "@/components/admin/InlineActionForm";
 import { requireAdminPage } from "@/lib/admin/auth";
@@ -24,6 +25,7 @@ import {
 } from "@/lib/admin/review-queries";
 import { adminCardClass } from "@/lib/admin/styles";
 import { formatDateTime } from "@/lib/format";
+import { parsePageParam } from "@/lib/pagination";
 import {
   REVIEW_STATUSES,
   REVIEW_STATUS_LABELS,
@@ -187,8 +189,17 @@ async function ReviewsContent({
   const status: ReviewStatus | null = STATUS_VALUES.has(rawStatus)
     ? (rawStatus as ReviewStatus)
     : null;
+  const requestedPage = parsePageParam(params.page);
 
-  const { reviews, counts, totalReviews } = await listAdminReviews({ status });
+  const {
+    reviews,
+    counts,
+    totalReviews,
+    page: currentPage,
+    pageSize,
+    total,
+    totalPages,
+  } = await listAdminReviews({ status, page: requestedPage, pageSize: 20 });
 
   const tabs: Array<{
     value: ReviewStatus | null;
@@ -298,17 +309,28 @@ async function ReviewsContent({
       ) : (
         <>
           <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
-            عرض{" "}
-            <span className="tabular-nums text-foreground">
-              {reviews.length}
-            </span>{" "}
-            {reviews.length === 1 ? "تقييم" : "تقييماً"}
+            عدد التقييمات المطابقة:{" "}
+            <span className="tabular-nums text-foreground">{total}</span>
           </p>
           <ul className="space-y-3">
             {reviews.map((review) => (
               <ReviewCard key={review.id} review={review} />
             ))}
           </ul>
+          <AdminPagination
+            page={currentPage}
+            totalPages={totalPages}
+            total={total}
+            pageSize={pageSize}
+            itemLabel="تقييم"
+            buildHref={(page) => {
+              const search = new URLSearchParams();
+              if (status) search.set("status", status);
+              if (page > 1) search.set("page", String(page));
+              const query = search.toString();
+              return query ? `/admin/reviews?${query}` : "/admin/reviews";
+            }}
+          />
         </>
       )}
     </div>
