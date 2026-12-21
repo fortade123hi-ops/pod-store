@@ -34,6 +34,7 @@ export async function placeOrderAction(
     city: readString(formData, "city"),
     address: readString(formData, "address"),
     notes: readString(formData, "notes"),
+    payment_reference: readString(formData, "payment_reference"),
   });
 
   if (!parsedForm.success) {
@@ -79,6 +80,10 @@ export async function placeOrderAction(
   }
 
   const notes = parsedForm.data.notes;
+  const paymentReference =
+    paymentMethod === "sham_cash"
+      ? parsedForm.data.payment_reference || undefined
+      : undefined;
   const customer = {
     name: parsedForm.data.name,
     phone: parsedForm.data.phone,
@@ -90,6 +95,7 @@ export async function placeOrderAction(
     customer,
     lines: linesResult.lines,
     paymentMethod,
+    ...(paymentReference ? { paymentReference } : {}),
   });
 
   if (!result.ok) {

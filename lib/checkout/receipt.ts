@@ -5,8 +5,10 @@ import type { CheckoutCustomer, OrderSummary } from "@/lib/checkout/types";
 import {
   ORDER_STATUSES,
   PAYMENT_METHODS,
+  PAYMENT_STATUSES,
   type OrderStatus,
   type PaymentMethod,
+  type PaymentStatus,
 } from "@/lib/orders/labels";
 
 /**
@@ -103,6 +105,10 @@ function isNonNegativeInt(value: unknown): value is number {
   return isFiniteNumber(value) && value >= 0 && Number.isInteger(value);
 }
 
+function optionalString(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 function parseOrder(value: unknown): OrderSummary | null {
   if (!isRecord(value)) return null;
   const { status, payment_method } = value;
@@ -131,15 +137,45 @@ function parseOrder(value: unknown): OrderSummary | null {
   ) {
     return null;
   }
+
+  // Newer receipts (Sham Cash) include the payment breakdown. Older COD
+  // receipts saved before that deploy fall back to the full total due on
+  // delivery, keeping version 1 backward compatible.
+  const payment_status =
+    typeof value.payment_status === "string" &&
+    (PAYMENT_STATUSES as readonly string[]).includes(value.payment_status)
+      ? (value.payment_status as PaymentStatus)
+      : "unpaid";
+  const deposit_amount = isNonNegativeInt(value.deposit_amount)
+    ? value.deposit_amount
+    : 0;
+  const remaining_amount = isNonNegativeInt(value.remaining_amount)
+    ? value.remaining_amount
+    : Math.max(0, value.total - deposit_amount);
+  const deposit_percent =
+    isFiniteNumber(value.deposit_percent) &&
+    value.deposit_percent >= 0 &&
+    value.deposit_percent <= 100
+      ? Math.round(value.deposit_percent)
+      : 0;
+
   return {
     id: value.id,
     order_number: value.order_number,
     status: status as OrderStatus,
     payment_method: payment_method as PaymentMethod,
+    payment_status,
     currency: value.currency,
     subtotal: value.subtotal,
     shipping_fee: value.shipping_fee,
     total: value.total,
+    deposit_amount,
+    remaining_amount,
+    deposit_percent,
+    payment_reference: optionalString(value.payment_reference),
+    payment_account_number: optionalString(value.payment_account_number),
+    payment_account_name: optionalString(value.payment_account_name),
+    payment_instructions: optionalString(value.payment_instructions),
     created_at: String(value.created_at),
   };
 }

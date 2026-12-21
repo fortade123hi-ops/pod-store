@@ -64,9 +64,9 @@ export function ProductView({
         }
       : {
           icon: Banknote,
-          title: "الدفع عند الاستلام",
+          title: "طرق دفع مرنة",
           description:
-            "ادفع نقداً عند وصول طلبك إلى بابك، دون أي دفع مسبق.",
+            "ادفع نقداً عند الاستلام، أو عبر شام كاش بعربون مقدّم والباقي عند وصول طلبك.",
         },
     {
       icon: BadgeCheck,
@@ -157,7 +157,10 @@ export function ProductView({
       value: product.colors.map((color) => color.name).join("، "),
     });
   }
-  specs.push({ label: "طريقة الدفع", value: "الدفع عند الاستلام" });
+  specs.push({
+    label: "طريقة الدفع",
+    value: "الدفع عند الاستلام أو شام كاش (عربون مقدّم)",
+  });
   specs.push({
     label: "العناية بالقطعة",
     value: "غسيل بارد، قلب القطعة، وتجنّب المجفف الحار",

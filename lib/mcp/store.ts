@@ -35,6 +35,7 @@ import {
 } from "@/lib/mcp/helpers";
 import {
   ORDER_STATUS_LABELS,
+  PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
   type OrderStatus,
   type PaymentStatus,
@@ -61,11 +62,11 @@ const PRODUCT_VARIANT_COLUMNS =
 const PRODUCT_IMAGE_COLUMNS =
   "id, product_id, storage_path, alt, sort_order, created_at";
 const ORDER_COLUMNS =
-  "id, order_number, user_id, status, payment_method, payment_status, currency, subtotal, shipping_fee, discount_total, total, customer_name, customer_phone, city, address_line, notes, admin_notes, created_at, updated_at";
+  "id, order_number, user_id, status, payment_method, payment_status, currency, subtotal, shipping_fee, discount_total, total, deposit_amount, remaining_amount, payment_reference, deposit_verified_at, customer_name, customer_phone, city, address_line, notes, admin_notes, created_at, updated_at";
 const CONTACT_MESSAGE_COLUMNS =
   "id, name, email, phone, subject, message, status, created_at";
 const STORE_SETTINGS_COLUMNS =
-  "id, store_name, currency, syp_exchange_rate, shipping_fee, free_shipping_threshold, cod_enabled, whatsapp_number, contact_email, contact_phone, updated_at";
+  "id, store_name, currency, syp_exchange_rate, shipping_fee, free_shipping_threshold, cod_enabled, sham_cash_enabled, sham_cash_deposit_percent, sham_cash_account_number, sham_cash_account_name, sham_cash_instructions, whatsapp_number, contact_email, contact_phone, updated_at";
 
 /* ------------------------------------------------------------------ */
 /* Shared helpers                                                      */
@@ -217,6 +218,8 @@ function mapOrderRow(row: Tables<"orders">) {
     payment_status: row.payment_status,
     payment_status_label_ar: PAYMENT_STATUS_LABELS[row.payment_status],
     payment_method: row.payment_method,
+    payment_method_label_ar:
+      PAYMENT_METHOD_LABELS[row.payment_method] ?? row.payment_method,
     currency: row.currency,
     subtotal_cents: row.subtotal,
     subtotal_usd: centsToUsd(row.subtotal),
@@ -226,6 +229,13 @@ function mapOrderRow(row: Tables<"orders">) {
     discount_total_usd: centsToUsd(row.discount_total),
     total_cents: row.total,
     total_usd: centsToUsd(row.total),
+    deposit_amount_cents: row.deposit_amount,
+    deposit_amount_usd: centsToUsd(row.deposit_amount),
+    remaining_amount_cents: row.remaining_amount,
+    remaining_amount_usd: centsToUsd(row.remaining_amount),
+    payment_reference: row.payment_reference,
+    deposit_verified_at: row.deposit_verified_at,
+    deposit_verified: Boolean(row.deposit_verified_at),
     customer_name: row.customer_name,
     customer_phone: row.customer_phone,
     city: row.city,
@@ -254,6 +264,11 @@ function mapSettings(row: AdminSettings) {
     free_shipping_threshold_cents: row.free_shipping_threshold,
     free_shipping_threshold_usd: centsToUsd(row.free_shipping_threshold),
     cod_enabled: row.cod_enabled,
+    sham_cash_enabled: row.sham_cash_enabled,
+    sham_cash_deposit_percent: row.sham_cash_deposit_percent,
+    sham_cash_account_number: row.sham_cash_account_number,
+    sham_cash_account_name: row.sham_cash_account_name,
+    sham_cash_instructions: row.sham_cash_instructions,
     whatsapp_number: row.whatsapp_number,
     contact_email: row.contact_email,
     contact_phone: row.contact_phone,
@@ -1314,6 +1329,7 @@ export type UpdateOrderInput = {
   order_number?: string;
   status?: OrderStatus;
   payment_status?: PaymentStatus;
+  deposit_verified?: boolean;
   admin_notes?: string | null;
 };
 
@@ -1352,13 +1368,23 @@ export async function updateOrder(input: UpdateOrderInput) {
   if (input.payment_status !== undefined) {
     patch.payment_status = input.payment_status;
   }
+  if (input.deposit_verified !== undefined) {
+    if (order.payment_method !== "sham_cash") {
+      throw new Error(
+        "deposit_verified is only valid for orders paid via sham_cash.",
+      );
+    }
+    patch.deposit_verified_at = input.deposit_verified
+      ? new Date().toISOString()
+      : null;
+  }
   if (input.admin_notes !== undefined) {
     patch.admin_notes = emptyToNull(input.admin_notes);
   }
 
   if (Object.keys(patch).length === 0) {
     throw new Error(
-      "No fields to update. Provide status, payment_status or admin_notes.",
+      "No fields to update. Provide status, payment_status, deposit_verified or admin_notes.",
     );
   }
 
@@ -1373,6 +1399,20 @@ export async function updateOrder(input: UpdateOrderInput) {
   const updated = updatedRows?.[0];
   if (!updated) throw new Error(`Order not found (id: ${order.id}).`);
 
+  if (
+    input.deposit_verified !== undefined &&
+    Boolean(order.deposit_verified_at) !== Boolean(updated.deposit_verified_at)
+  ) {
+    const { error: ledgerError } = await supabase
+      .from("payment_transactions")
+      .update({ status: input.deposit_verified ? "captured" : "pending" })
+      .eq("order_id", order.id)
+      .eq("provider", "sham_cash");
+    if (ledgerError) {
+      logDbError("update deposit ledger", ledgerError);
+    }
+  }
+
   const orderChanges: string[] = [];
   if (order.status !== updated.status) {
     orderChanges.push(
@@ -1382,6 +1422,15 @@ export async function updateOrder(input: UpdateOrderInput) {
   if (order.payment_status !== updated.payment_status) {
     orderChanges.push(
       `• الدفع: ${PAYMENT_STATUS_LABELS[order.payment_status]} → ${PAYMENT_STATUS_LABELS[updated.payment_status]}`,
+    );
+  }
+  if (
+    Boolean(order.deposit_verified_at) !== Boolean(updated.deposit_verified_at)
+  ) {
+    orderChanges.push(
+      updated.deposit_verified_at
+        ? "• تم تأكيد استلام عربون شام كاش"
+        : "• تم إلغاء تأكيد استلام عربون شام كاش",
     );
   }
   if ((order.admin_notes ?? null) !== (updated.admin_notes ?? null)) {
@@ -1419,6 +1468,11 @@ export type UpdateSettingsInput = {
   shipping_fee_cents?: number;
   free_shipping_threshold_cents?: number | null;
   cod_enabled?: boolean;
+  sham_cash_enabled?: boolean;
+  sham_cash_deposit_percent?: number;
+  sham_cash_account_number?: string | null;
+  sham_cash_account_name?: string | null;
+  sham_cash_instructions?: string | null;
   whatsapp_number?: string | null;
   contact_email?: string | null;
   contact_phone?: string | null;
@@ -1434,6 +1488,11 @@ export async function updateSettings(input: UpdateSettingsInput) {
     shipping_fee: existing.shipping_fee,
     free_shipping_threshold: existing.free_shipping_threshold,
     cod_enabled: existing.cod_enabled,
+    sham_cash_enabled: existing.sham_cash_enabled,
+    sham_cash_deposit_percent: existing.sham_cash_deposit_percent,
+    sham_cash_account_number: existing.sham_cash_account_number,
+    sham_cash_account_name: existing.sham_cash_account_name,
+    sham_cash_instructions: existing.sham_cash_instructions,
     whatsapp_number: existing.whatsapp_number,
     contact_email: existing.contact_email,
     contact_phone: existing.contact_phone,
@@ -1473,6 +1532,49 @@ export async function updateSettings(input: UpdateSettingsInput) {
 
   if (input.cod_enabled !== undefined) {
     next.cod_enabled = input.cod_enabled;
+    changed += 1;
+  }
+
+  if (input.sham_cash_enabled !== undefined) {
+    next.sham_cash_enabled = input.sham_cash_enabled;
+    changed += 1;
+  }
+
+  if (input.sham_cash_deposit_percent !== undefined) {
+    const value = input.sham_cash_deposit_percent;
+    if (!Number.isInteger(value) || value < 1 || value > 100) {
+      throw new Error(
+        "sham_cash_deposit_percent must be an integer between 1 and 100.",
+      );
+    }
+    next.sham_cash_deposit_percent = value;
+    changed += 1;
+  }
+
+  if (input.sham_cash_account_number !== undefined) {
+    const raw = input.sham_cash_account_number?.trim() ?? "";
+    if (raw.length > 60) {
+      throw new Error("sham_cash_account_number is too long (60 characters max).");
+    }
+    next.sham_cash_account_number = raw === "" ? null : raw;
+    changed += 1;
+  }
+
+  if (input.sham_cash_account_name !== undefined) {
+    const raw = input.sham_cash_account_name?.trim() ?? "";
+    if (raw.length > 100) {
+      throw new Error("sham_cash_account_name is too long (100 characters max).");
+    }
+    next.sham_cash_account_name = raw === "" ? null : raw;
+    changed += 1;
+  }
+
+  if (input.sham_cash_instructions !== undefined) {
+    const raw = input.sham_cash_instructions?.trim() ?? "";
+    if (raw.length > 500) {
+      throw new Error("sham_cash_instructions is too long (500 characters max).");
+    }
+    next.sham_cash_instructions = raw === "" ? null : raw;
     changed += 1;
   }
 
@@ -1560,6 +1662,40 @@ export async function updateSettings(input: UpdateSettingsInput) {
     settingsChanges.push(
       `• الدفع عند الاستلام: ${existing.cod_enabled ? "مفعّل" : "معطّل"} → ${next.cod_enabled ? "مفعّل" : "معطّل"}`,
     );
+  }
+  if (existing.sham_cash_enabled !== next.sham_cash_enabled) {
+    settingsChanges.push(
+      `• شام كاش: ${existing.sham_cash_enabled ? "مفعّل" : "معطّل"} → ${next.sham_cash_enabled ? "مفعّل" : "معطّل"}`,
+    );
+  }
+  if (
+    Number(existing.sham_cash_deposit_percent) !==
+    next.sham_cash_deposit_percent
+  ) {
+    settingsChanges.push(
+      `• نسبة عربون شام كاش: ${existing.sham_cash_deposit_percent}% → ${next.sham_cash_deposit_percent}%`,
+    );
+  }
+  if (
+    (existing.sham_cash_account_number ?? null) !==
+    next.sham_cash_account_number
+  ) {
+    settingsChanges.push(
+      `• حساب شام كاش: ${formatSettingText(existing.sham_cash_account_number)} → ${formatSettingText(next.sham_cash_account_number)}`,
+    );
+  }
+  if (
+    (existing.sham_cash_account_name ?? null) !== next.sham_cash_account_name
+  ) {
+    settingsChanges.push(
+      `• اسم مستلم شام كاش: ${formatSettingText(existing.sham_cash_account_name)} → ${formatSettingText(next.sham_cash_account_name)}`,
+    );
+  }
+  if (
+    (existing.sham_cash_instructions ?? null) !==
+    next.sham_cash_instructions
+  ) {
+    settingsChanges.push("• تعليمات شام كاش: تم تحديثها");
   }
   if ((existing.whatsapp_number ?? null) !== next.whatsapp_number) {
     settingsChanges.push(

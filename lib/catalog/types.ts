@@ -61,6 +61,11 @@ export type StoreSettings = {
   shippingFeeCents: number;
   freeShippingThresholdCents: number | null;
   codEnabled: boolean;
+  shamCashEnabled: boolean;
+  shamCashDepositPercent: number;
+  shamCashAccountNumber: string | null;
+  shamCashAccountName: string | null;
+  shamCashInstructions: string | null;
   whatsappNumber: string | null;
   contactEmail: string | null;
   contactPhone: string | null;

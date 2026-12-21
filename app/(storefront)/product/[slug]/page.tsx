@@ -53,7 +53,7 @@ export async function generateMetadata({
 
   const description = product.description
     ? truncate(product.description)
-    : `اشترِ ${product.title} من ${SITE_NAME} بسعر ${formatUSD(product.basePriceCents)}. الدفع عند الاستلام.`;
+    : `اشترِ ${product.title} من ${SITE_NAME} بسعر ${formatUSD(product.basePriceCents)}. الدفع عند الاستلام أو شام كاش.`;
   const imageUrl = getCardImage(product)?.url ?? null;
   const fullTitle = `${product.title} | ${SITE_NAME}`;
   const canonicalPath = `/product/${product.slug}`;

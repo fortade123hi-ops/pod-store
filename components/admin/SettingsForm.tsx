@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Save } from "lucide-react";
+import { Save, Wallet } from "lucide-react";
 import { AdminAlert } from "@/components/admin/AdminAlert";
 import { AdminFieldError } from "@/components/admin/AdminFieldError";
 import { AdminSubmitButton } from "@/components/admin/AdminSubmitButton";
@@ -23,6 +23,11 @@ export type SettingsFormInitial = {
   shipping_fee: string;
   free_shipping_threshold: string;
   cod_enabled: boolean;
+  sham_cash_enabled: boolean;
+  sham_cash_deposit_percent: string;
+  sham_cash_account_number: string;
+  sham_cash_account_name: string;
+  sham_cash_instructions: string;
   whatsapp_number: string;
   contact_email: string;
   contact_phone: string;
@@ -276,10 +281,187 @@ export function SettingsForm({ initial }: SettingsFormProps) {
             </span>
             <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
               يسمح للعملاء بإتمام الطلب والدفع نقداً عند التوصيل. عند الإلغاء
-              يُعطَّل إتمام الطلبات من المتجر.
+              يُعطَّل إتمام الطلبات من المتجر ما لم تكن طريقة دفع أخرى مفعّلة.
             </span>
           </span>
         </label>
+
+        <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
+          <div className="flex items-center gap-2">
+            <Wallet className="size-4 text-brand" aria-hidden="true" />
+            <h3 className="text-sm font-extrabold text-foreground">
+              شام كاش (عربون مقدّم + الباقي عند الاستلام)
+            </h3>
+          </div>
+
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-background p-3.5 transition-colors hover:bg-muted/40">
+            <input
+              type="checkbox"
+              name="sham_cash_enabled"
+              checked={values.sham_cash_enabled}
+              onChange={(event) =>
+                update("sham_cash_enabled", event.target.checked)
+              }
+              className={cn(adminCheckboxClass, "mt-0.5")}
+            />
+            <span>
+              <span className="block text-sm font-bold text-foreground">
+                تفعيل الدفع عبر شام كاش
+              </span>
+              <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
+                يتطلب إدخال رقم الحساب واسم المستلم أدناه. لا تظهر الطريقة
+                للعملاء قبل استكمال البيانات.
+              </span>
+            </span>
+          </label>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="settings-sham-cash-percent"
+                className={adminLabelClass}
+              >
+                نسبة العربون المقدّم (%)
+              </label>
+              <input
+                id="settings-sham-cash-percent"
+                name="sham_cash_deposit_percent"
+                type="text"
+                dir="ltr"
+                inputMode="numeric"
+                required
+                maxLength={3}
+                placeholder="20"
+                value={values.sham_cash_deposit_percent}
+                onChange={(event) =>
+                  update("sham_cash_deposit_percent", event.target.value)
+                }
+                aria-invalid={
+                  fieldErrors?.sham_cash_deposit_percent ? true : undefined
+                }
+                aria-describedby={
+                  fieldErrors?.sham_cash_deposit_percent
+                    ? "settings-sham-cash-percent-error"
+                    : "settings-sham-cash-percent-hint"
+                }
+                className={cn(adminInputClass, "text-start tabular-nums")}
+              />
+              <AdminFieldError
+                id="settings-sham-cash-percent-error"
+                message={fieldErrors?.sham_cash_deposit_percent}
+              />
+              <p
+                id="settings-sham-cash-percent-hint"
+                className={adminHintClass}
+              >
+                يُدفع هذا الجزء من إجمالي الطلب عبر شام كاش قبل التجهيز،
+                والباقي نقداً عند الاستلام. القيمة بين 1 و100.
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="settings-sham-cash-number"
+                className={adminLabelClass}
+              >
+                رقم حساب / محفظة شام كاش
+              </label>
+              <input
+                id="settings-sham-cash-number"
+                name="sham_cash_account_number"
+                type="text"
+                dir="ltr"
+                maxLength={60}
+                placeholder="مثال: 09xxxxxxxx"
+                value={values.sham_cash_account_number}
+                onChange={(event) =>
+                  update("sham_cash_account_number", event.target.value)
+                }
+                aria-invalid={
+                  fieldErrors?.sham_cash_account_number ? true : undefined
+                }
+                aria-describedby={
+                  fieldErrors?.sham_cash_account_number
+                    ? "settings-sham-cash-number-error"
+                    : undefined
+                }
+                className={cn(adminInputClass, "text-start")}
+              />
+              <AdminFieldError
+                id="settings-sham-cash-number-error"
+                message={fieldErrors?.sham_cash_account_number}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="settings-sham-cash-name"
+                className={adminLabelClass}
+              >
+                اسم المستلم في شام كاش
+              </label>
+              <input
+                id="settings-sham-cash-name"
+                name="sham_cash_account_name"
+                type="text"
+                maxLength={100}
+                placeholder="الاسم الظاهر على الحساب"
+                value={values.sham_cash_account_name}
+                onChange={(event) =>
+                  update("sham_cash_account_name", event.target.value)
+                }
+                aria-invalid={
+                  fieldErrors?.sham_cash_account_name ? true : undefined
+                }
+                aria-describedby={
+                  fieldErrors?.sham_cash_account_name
+                    ? "settings-sham-cash-name-error"
+                    : undefined
+                }
+                className={adminInputClass}
+              />
+              <AdminFieldError
+                id="settings-sham-cash-name-error"
+                message={fieldErrors?.sham_cash_account_name}
+              />
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="settings-sham-cash-instructions"
+              className={adminLabelClass}
+            >
+              تعليمات تظهر للعميل في صفحتي الدفع والتأكيد (اختياري)
+            </label>
+            <textarea
+              id="settings-sham-cash-instructions"
+              name="sham_cash_instructions"
+              rows={3}
+              maxLength={500}
+              placeholder="حوّل مبلغ العربون عبر تطبيق شام كاش إلى رقم الحساب أدناه، ثم أرسل لنا رقم عملية التحويل…"
+              value={values.sham_cash_instructions}
+              onChange={(event) =>
+                update("sham_cash_instructions", event.target.value)
+              }
+              aria-invalid={fieldErrors?.sham_cash_instructions ? true : undefined}
+              aria-describedby={
+                fieldErrors?.sham_cash_instructions
+                  ? "settings-sham-cash-instructions-error"
+                  : "settings-sham-cash-instructions-hint"
+              }
+              className={cn(adminInputClass, "resize-y py-3 leading-7")}
+            />
+            <AdminFieldError
+              id="settings-sham-cash-instructions-error"
+              message={fieldErrors?.sham_cash_instructions}
+            />
+            <p id="settings-sham-cash-instructions-hint" className={adminHintClass}>
+              إن تُركت فارغة تُستخدم التعليمات الافتراضية. اذكر خطوات التحويل
+              ورقم العملية المطلوب.
+            </p>
+          </div>
+        </div>
       </fieldset>
 
       <fieldset className="space-y-4 border-t border-border pt-6">

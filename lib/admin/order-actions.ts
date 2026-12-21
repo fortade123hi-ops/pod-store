@@ -14,6 +14,74 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { notifyStoreChange } from "@/lib/telegram/activity";
 import { runAfterResponse } from "@/lib/utils/after";
 
+/**
+ * Mark a Sham Cash deposit as received (or undo that mark). Keeps the
+ * `payment_transactions` ledger entry in sync (pending ⇄ captured).
+ * Guarded by the admin session.
+ */
+export async function verifyDepositAction(formData: FormData): Promise<void> {
+  const admin = await getAdminUser();
+  if (!admin) return;
+
+  const orderId = readString(formData, "order_id").trim();
+  const verified = readString(formData, "verified") === "1";
+  if (!orderId) return;
+
+  try {
+    const supabase = createAdminClient();
+    const { data: order } = await supabase
+      .from("orders")
+      .select("order_number, customer_name, payment_method, deposit_verified_at")
+      .eq("id", orderId)
+      .maybeSingle();
+    if (!order || order.payment_method !== "sham_cash") return;
+
+    const timestamp = verified ? new Date().toISOString() : null;
+    const { error } = await supabase
+      .from("orders")
+      .update({ deposit_verified_at: timestamp })
+      .eq("id", orderId);
+    if (error) {
+      console.error("[admin/orders] deposit verification failed:", error.message);
+      return;
+    }
+
+    const { error: ledgerError } = await supabase
+      .from("payment_transactions")
+      .update({ status: verified ? "captured" : "pending" })
+      .eq("order_id", orderId)
+      .eq("provider", "sham_cash");
+    if (ledgerError) {
+      console.error(
+        "[admin/orders] deposit ledger update failed:",
+        ledgerError.message,
+      );
+    }
+
+    if (Boolean(order.deposit_verified_at) !== verified) {
+      runAfterResponse(() =>
+        notifyStoreChange({
+          icon: "💸",
+          title: verified
+            ? "تم تأكيد استلام عربون شام كاش"
+            : "تم إلغاء تأكيد عربون شام كاش",
+          source: "admin" as const,
+          details: [
+            { label: "الطلب", value: order.order_number },
+            { label: "العميل", value: order.customer_name },
+          ],
+        }),
+      );
+    }
+  } catch (error) {
+    console.error("[admin/orders] deposit verification threw:", error);
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath(`/admin/orders/${orderId}`);
+}
+
 function readString(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === "string" ? value : "";

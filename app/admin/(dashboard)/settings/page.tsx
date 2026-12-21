@@ -16,7 +16,7 @@ import { formatDateTime } from "@/lib/format";
 export const metadata: Metadata = {
   title: "إعدادات المتجر",
   description:
-    "تحديث سعر صرف الدولار مقابل الليرة السورية وقيمة التوصيل وحدّ التوصيل المجاني ورقم واتساب المتجر.",
+    "تحديث سعر صرف الدولار مقابل الليرة السورية وقيمة التوصيل وحدّ التوصيل المجاني وطرق الدفع ورقم واتساب المتجر.",
 };
 
 const DEFAULT_SYP_RATE = "15000";
@@ -35,6 +35,13 @@ async function SettingsContent() {
       settings?.free_shipping_threshold ?? null,
     ),
     cod_enabled: settings?.cod_enabled ?? true,
+    sham_cash_enabled: settings?.sham_cash_enabled ?? false,
+    sham_cash_deposit_percent: String(
+      settings?.sham_cash_deposit_percent ?? 20,
+    ),
+    sham_cash_account_number: settings?.sham_cash_account_number ?? "",
+    sham_cash_account_name: settings?.sham_cash_account_name ?? "",
+    sham_cash_instructions: settings?.sham_cash_instructions ?? "",
     whatsapp_number: settings?.whatsapp_number ?? "",
     contact_email: settings?.contact_email ?? "",
     contact_phone: settings?.contact_phone ?? "",
@@ -52,7 +59,8 @@ async function SettingsContent() {
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-7 text-muted-foreground">
           تحكّم في سعر صرف الدولار مقابل الليرة السورية، وقيمة التوصيل وحدّ
-          التوصيل المجاني، ورقم واتساب المتجر وبيانات التواصل.
+          التوصيل المجاني، وطرق الدفع (الدفع عند الاستلام وشام كاش)، ورقم واتساب
+          المتجر وبيانات التواصل.
         </p>
       </header>
 
@@ -104,6 +112,20 @@ async function SettingsContent() {
                   </span>{" "}
                   تُحسب قيمة التوصيل تلقائياً عند إتمام الطلب، ويصبح مجانياً عند
                   بلوغ إجمالي السلة الحد المحدد.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span
+                  aria-hidden="true"
+                  className="mt-2 size-1.5 shrink-0 rounded-full bg-brand"
+                />
+                <span>
+                  <span className="font-bold text-foreground">
+                    طرق الدفع:
+                  </span>{" "}
+                  يمكن تفعيل الدفع عند الاستلام و/أو شام كاش. في شام كاش يُدفع
+                  العربون المحدد مسبقاً عبر الحساب المُدخل، والباقي نقداً عند
+                  الاستلام.
                 </span>
               </li>
               <li className="flex items-start gap-2">

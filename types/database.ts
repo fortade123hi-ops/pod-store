@@ -371,6 +371,10 @@ export type Database = {
           shipping_fee: number;
           discount_total: number;
           total: number;
+          deposit_amount: number;
+          remaining_amount: number;
+          payment_reference: string | null;
+          deposit_verified_at: string | null;
           customer_name: string;
           customer_phone: string;
           city: string;
@@ -392,6 +396,10 @@ export type Database = {
           shipping_fee?: number;
           discount_total?: number;
           total: number;
+          deposit_amount?: number;
+          remaining_amount?: number;
+          payment_reference?: string | null;
+          deposit_verified_at?: string | null;
           customer_name: string;
           customer_phone: string;
           city: string;
@@ -413,6 +421,10 @@ export type Database = {
           shipping_fee?: number;
           discount_total?: number;
           total?: number;
+          deposit_amount?: number;
+          remaining_amount?: number;
+          payment_reference?: string | null;
+          deposit_verified_at?: string | null;
           customer_name?: string;
           customer_phone?: string;
           city?: string;
@@ -755,6 +767,11 @@ export type Database = {
           shipping_fee: number;
           free_shipping_threshold: number | null;
           cod_enabled: boolean;
+          sham_cash_enabled: boolean;
+          sham_cash_deposit_percent: number;
+          sham_cash_account_number: string | null;
+          sham_cash_account_name: string | null;
+          sham_cash_instructions: string | null;
           whatsapp_number: string | null;
           contact_email: string | null;
           contact_phone: string | null;
@@ -768,6 +785,11 @@ export type Database = {
           shipping_fee?: number;
           free_shipping_threshold?: number | null;
           cod_enabled?: boolean;
+          sham_cash_enabled?: boolean;
+          sham_cash_deposit_percent?: number;
+          sham_cash_account_number?: string | null;
+          sham_cash_account_name?: string | null;
+          sham_cash_instructions?: string | null;
           whatsapp_number?: string | null;
           contact_email?: string | null;
           contact_phone?: string | null;
@@ -781,6 +803,11 @@ export type Database = {
           shipping_fee?: number;
           free_shipping_threshold?: number | null;
           cod_enabled?: boolean;
+          sham_cash_enabled?: boolean;
+          sham_cash_deposit_percent?: number;
+          sham_cash_account_number?: string | null;
+          sham_cash_account_name?: string | null;
+          sham_cash_instructions?: string | null;
           whatsapp_number?: string | null;
           contact_email?: string | null;
           contact_phone?: string | null;
@@ -823,7 +850,7 @@ export type Database = {
         | "shipped"
         | "delivered"
         | "cancelled";
-      payment_method: "cod";
+      payment_method: "cod" | "sham_cash";
       payment_status: "unpaid" | "paid" | "refunded" | "failed";
       print_side: "front" | "back";
       product_kind: "ready_made" | "blank";

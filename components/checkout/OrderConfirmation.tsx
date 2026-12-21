@@ -11,6 +11,7 @@ import {
   PackageSearch,
   ReceiptText,
   ShoppingBag,
+  Wallet,
 } from "lucide-react";
 import { ProductPlaceholder } from "@/components/catalog/ProductPlaceholder";
 import { buttonVariants } from "@/components/ui/button";
@@ -24,15 +25,25 @@ import { formatDateTime, formatSYP, formatUSD } from "@/lib/format";
 import { useIsClient } from "@/lib/hooks/useIsClient";
 import {
   ORDER_STATUS_LABELS,
+  PAYMENT_METHOD_LABELS,
   type OrderStatus,
 } from "@/lib/orders/labels";
 import { cn } from "@/lib/utils";
+
+export type ShamCashAccountInfo = {
+  accountNumber: string;
+  accountName: string;
+  instructions: string | null;
+  depositPercent: number;
+};
 
 type OrderConfirmationProps = {
   /** Effective SYP-per-USD display rate, or `null` to hide SYP. */
   sypRate: number | null;
   /** Support WhatsApp link (with a prefilled order message), when available. */
   whatsappUrl: string | null;
+  /** Cached Sham Cash destination details (fallback when receipt lacks them). */
+  shamCashAccount?: ShamCashAccountInfo | null;
 };
 
 function statusTone(status: OrderStatus): string {
@@ -175,15 +186,33 @@ function ReceiptView({
   receipt,
   sypRate,
   whatsappUrl,
+  shamCashAccount,
 }: {
   receipt: OrderReceipt;
   sypRate: number | null;
   whatsappUrl: string | null;
+  shamCashAccount?: ShamCashAccountInfo | null;
 }) {
   const { order, customer, items } = receipt;
   const totalQuantity = items.reduce((total, item) => total + item.quantity, 0);
-  const paymentLabel =
-    order.payment_method === "cod" ? "الدفع عند الاستلام" : order.payment_method;
+  const paymentLabel = PAYMENT_METHOD_LABELS[order.payment_method];
+  const isShamCash = order.payment_method === "sham_cash";
+  const depositCents =
+    order.deposit_amount > 0 ? order.deposit_amount : 0;
+  const remainingCents =
+    order.remaining_amount > 0 || depositCents === 0
+      ? order.remaining_amount
+      : Math.max(0, order.total - depositCents);
+  const depositPercent =
+    order.deposit_percent > 0
+      ? order.deposit_percent
+      : (shamCashAccount?.depositPercent ?? 0);
+  const accountNumber =
+    order.payment_account_number ?? shamCashAccount?.accountNumber ?? null;
+  const accountName =
+    order.payment_account_name ?? shamCashAccount?.accountName ?? null;
+  const instructions =
+    order.payment_instructions ?? shamCashAccount?.instructions ?? null;
 
   return (
     <article className="mx-auto max-w-4xl space-y-6">
@@ -197,8 +226,9 @@ function ReceiptView({
             شكراً لك! طلبك قيد التأكيد
           </h1>
           <p className="mt-3 max-w-xl leading-8 text-muted-foreground">
-            سنتصل بك هاتفياً على الرقم الذي أدخلته لتأكيد الطلب قبل بدء
-            التجهيز. يُرجى إبقاء هاتفك متاحاً.
+            {isShamCash && depositCents > 0
+              ? "أكمل تحويل العربون عبر شام كاش حسب التفاصيل أدناه، وسنتصل بك هاتفياً لتأكيد استلام التحويل قبل بدء التجهيز. يُرجى إبقاء هاتفك متاحاً."
+              : "سنتصل بك هاتفياً على الرقم الذي أدخلته لتأكيد الطلب قبل بدء التجهيز. يُرجى إبقاء هاتفك متاحاً."}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs font-bold">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3.5 py-1.5">
@@ -226,7 +256,11 @@ function ReceiptView({
           <div className="flex flex-col items-center gap-1 px-4 py-3.5">
             <dt className="text-xs text-muted-foreground">طريقة الدفع</dt>
             <dd className="inline-flex items-center gap-1.5 font-bold">
-              <Banknote className="size-4 text-brand" aria-hidden="true" />
+              {isShamCash ? (
+                <Wallet className="size-4 text-brand" aria-hidden="true" />
+              ) : (
+                <Banknote className="size-4 text-brand" aria-hidden="true" />
+              )}
               {paymentLabel}
             </dd>
           </div>
@@ -323,6 +357,76 @@ function ReceiptView({
             )}
           </section>
 
+          {isShamCash && depositCents > 0 && (
+            <section
+              aria-labelledby="confirmation-sham-cash-title"
+              className="rounded-3xl border border-brand/30 bg-brand-soft/60 p-5 shadow-soft sm:p-6"
+            >
+              <h2
+                id="confirmation-sham-cash-title"
+                className="flex items-center gap-2 text-lg font-extrabold"
+              >
+                <Wallet className="size-5 text-brand" aria-hidden="true" />
+                تعليمات تحويل العربون عبر شام كاش
+              </h2>
+              <p className="mt-3 text-sm leading-7 text-muted-foreground">
+                {instructions ??
+                  "حوّل مبلغ العربون عبر تطبيق شام كاش إلى رقم الحساب أدناه، ثم أرسل لنا رقم عملية التحويل عبر واتساب إن توفّر. سنتواصل معك لتأكيد استلام العربون قبل بدء التجهيز."}
+              </p>
+              <dl className="mt-4 grid gap-3 rounded-2xl bg-background/80 p-4 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    مبلغ العربون المطلوب الآن
+                    {depositPercent > 0 ? ` (${depositPercent}%)` : ""}
+                  </dt>
+                  <dd className="mt-1">
+                    <Amount cents={depositCents} sypRate={sypRate} />
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    الباقي نقداً عند الاستلام
+                  </dt>
+                  <dd className="mt-1">
+                    <Amount cents={remainingCents} sypRate={sypRate} />
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    رقم حساب شام كاش
+                  </dt>
+                  <dd
+                    dir="ltr"
+                    className="mt-1 break-all text-start font-mono text-base font-extrabold tabular-nums"
+                  >
+                    {accountNumber ?? "تواصل معنا عبر واتساب"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    اسم المستلم
+                  </dt>
+                  <dd className="mt-1 font-bold">
+                    {accountName || "—"}
+                  </dd>
+                </div>
+                {order.payment_reference && (
+                  <div className="sm:col-span-2">
+                    <dt className="text-xs text-muted-foreground">
+                      رقم عملية التحويل المسجّل
+                    </dt>
+                    <dd
+                      dir="ltr"
+                      className="mt-1 break-all text-start font-mono font-bold tabular-nums"
+                    >
+                      {order.payment_reference}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </section>
+          )}
+
           <section
             aria-labelledby="confirmation-next-title"
             className="rounded-3xl border border-brand/20 bg-brand-soft/60 p-5 sm:p-6"
@@ -359,7 +463,8 @@ function ReceiptView({
                 </span>
                 <span>
                   <strong className="font-extrabold">التجهيز والطباعة:</strong>{" "}
-                  نجهّز قطعك ونطبعها بعناية بعد التأكيد.
+                  نجهّز قطعك ونطبعها بعناية بعد تأكيد الطلب
+                  {isShamCash ? " واستلام العربون" : ""}.
                 </span>
               </li>
               <li className="flex gap-3">
@@ -370,8 +475,25 @@ function ReceiptView({
                   ٣
                 </span>
                 <span>
-                  <strong className="font-extrabold">التوصيل والدفع:</strong>{" "}
-                  يستلم المندوب المبلغ نقداً عند وصول الطلب إلى عنوانك.
+                  {isShamCash ? (
+                    <>
+                      <strong className="font-extrabold">
+                        التوصيل والدفع:
+                      </strong>{" "}
+                      يستلم المندوب الباقي (
+                      <span dir="ltr" className="font-bold tabular-nums">
+                        {formatUSD(remainingCents)}
+                      </span>
+                      ) نقداً عند وصول الطلب إلى عنوانك.
+                    </>
+                  ) : (
+                    <>
+                      <strong className="font-extrabold">
+                        التوصيل والدفع:
+                      </strong>{" "}
+                      يستلم المندوب المبلغ نقداً عند وصول الطلب إلى عنوانك.
+                    </>
+                  )}
                 </span>
               </li>
             </ol>
@@ -440,11 +562,34 @@ function ReceiptView({
                   <Amount cents={order.total} sypRate={sypRate} strong />
                 </dd>
               </div>
+              {isShamCash && depositCents > 0 && (
+                <>
+                  <div className="flex items-start justify-between gap-3 border-t border-border pt-2.5">
+                    <dt className="pt-0.5 text-muted-foreground">
+                      العربون المدفوع عبر شام كاش
+                      {depositPercent > 0 ? ` (${depositPercent}%)` : ""}
+                    </dt>
+                    <dd>
+                      <Amount cents={depositCents} sypRate={sypRate} />
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="pt-0.5 text-muted-foreground">
+                      الباقي نقداً عند الاستلام
+                    </dt>
+                    <dd>
+                      <Amount cents={remainingCents} sypRate={sypRate} />
+                    </dd>
+                  </div>
+                </>
+              )}
             </dl>
             <p className="mt-4 rounded-2xl bg-muted/60 px-3.5 py-2.5 text-xs leading-6 text-muted-foreground">
               {order.payment_method === "cod"
                 ? "المبلغ يُدفع نقداً لمندوب التوصيل عند استلام الطلب."
-                : "تم تسجيل طريقة الدفع المختارة مع طلبك."}
+                : order.payment_method === "sham_cash"
+                  ? "يُحوّل العربون عبر شام كاش قبل التجهيز، ويُدفع الباقي نقداً لمندوب التوصيل عند الاستلام."
+                  : "تم تسجيل طريقة الدفع المختارة مع طلبك."}
             </p>
           </section>
 
@@ -508,6 +653,7 @@ function ReceiptView({
 export function OrderConfirmation({
   sypRate,
   whatsappUrl,
+  shamCashAccount,
 }: OrderConfirmationProps) {
   const isClient = useIsClient();
   if (!isClient) return <ConfirmationSkeleton />;
@@ -520,6 +666,7 @@ export function OrderConfirmation({
       receipt={receipt}
       sypRate={sypRate}
       whatsappUrl={whatsappUrl}
+      shamCashAccount={shamCashAccount}
     />
   );
 }

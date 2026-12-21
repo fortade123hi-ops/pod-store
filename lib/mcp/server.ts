@@ -705,7 +705,7 @@ export function createMcpServer(): McpServer {
     {
       title: "Update order",
       description:
-        "Change an order's status, payment status and/or admin notes. Identify the order by order_id or order_number; only the fields you pass are changed (pass admin_notes: null or '' to clear notes).",
+        "Change an order's status, payment status, Sham Cash deposit verification and/or admin notes. Identify the order by order_id or order_number; only the fields you pass are changed (pass admin_notes: null or '' to clear notes; deposit_verified is only valid for sham_cash orders).",
       inputSchema: {
         order_id: z
           .string()
@@ -723,6 +723,12 @@ export function createMcpServer(): McpServer {
           .describe("Order number (alternative to order_id)."),
         status: orderStatusSchema.optional(),
         payment_status: paymentStatusSchema.optional(),
+        deposit_verified: z
+          .boolean()
+          .optional()
+          .describe(
+            "For sham_cash orders: true marks the deposit as received, false clears it.",
+          ),
         admin_notes: z
           .string()
           .trim()
@@ -740,6 +746,7 @@ export function createMcpServer(): McpServer {
           order_number: input.order_number,
           status: input.status,
           payment_status: input.payment_status,
+          deposit_verified: input.deposit_verified,
           admin_notes: input.admin_notes,
         }),
       ),
@@ -754,7 +761,7 @@ export function createMcpServer(): McpServer {
     {
       title: "Get store settings",
       description:
-        "Read store settings: store name, currency, SYP exchange rate, shipping fee, free-shipping threshold, cash-on-delivery flag, WhatsApp number and contact details.",
+        "Read store settings: store name, currency, SYP exchange rate, shipping fee, free-shipping threshold, cash-on-delivery flag, Sham Cash settings (enabled, deposit percent, account number/name, instructions), WhatsApp number and contact details.",
       annotations: READ_ONLY,
     },
     async () => run(() => getSettings()),
@@ -765,7 +772,7 @@ export function createMcpServer(): McpServer {
     {
       title: "Update store settings",
       description:
-        "Update store settings. Only the fields you pass are changed; pass null (or an empty string for whatsapp_number/contact_email/contact_phone) to clear optional fields. Shipping values are USD amounts.",
+        "Update store settings. Only the fields you pass are changed; pass null (or an empty string for whatsapp_number/contact_email/contact_phone/sham_cash_account_number/sham_cash_account_name/sham_cash_instructions) to clear optional fields. Shipping values are USD amounts. Sham Cash orders require the customer to pay sham_cash_deposit_percent of the total upfront via Sham Cash, with the rest due cash on delivery.",
       inputSchema: {
         store_name: z.string().trim().min(1).max(80).optional(),
         syp_exchange_rate: z
@@ -788,6 +795,38 @@ export function createMcpServer(): McpServer {
           .boolean()
           .optional()
           .describe("Whether cash on delivery is offered."),
+        sham_cash_enabled: z
+          .boolean()
+          .optional()
+          .describe("Whether Sham Cash (upfront deposit + cash on delivery) is offered."),
+        sham_cash_deposit_percent: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .optional()
+          .describe("Upfront deposit percentage of order total (1-100, default 20)."),
+        sham_cash_account_number: z
+          .string()
+          .trim()
+          .max(60)
+          .nullable()
+          .optional()
+          .describe("Sham Cash wallet/account number shown to customers, or null/'' to clear."),
+        sham_cash_account_name: z
+          .string()
+          .trim()
+          .max(100)
+          .nullable()
+          .optional()
+          .describe("Sham Cash recipient name shown to customers, or null/'' to clear."),
+        sham_cash_instructions: z
+          .string()
+          .trim()
+          .max(500)
+          .nullable()
+          .optional()
+          .describe("Optional transfer instructions shown to customers, or null/'' to use defaults."),
         whatsapp_number: z
           .string()
           .trim()
@@ -824,6 +863,11 @@ export function createMcpServer(): McpServer {
             "free_shipping_threshold_usd",
           ),
           cod_enabled: input.cod_enabled,
+          sham_cash_enabled: input.sham_cash_enabled,
+          sham_cash_deposit_percent: input.sham_cash_deposit_percent,
+          sham_cash_account_number: input.sham_cash_account_number,
+          sham_cash_account_name: input.sham_cash_account_name,
+          sham_cash_instructions: input.sham_cash_instructions,
           whatsapp_number: input.whatsapp_number,
           contact_email: input.contact_email,
           contact_phone: input.contact_phone,

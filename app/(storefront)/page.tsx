@@ -29,9 +29,9 @@ const features = [
   },
   {
     icon: Banknote,
-    title: "الدفع عند الاستلام",
+    title: "طرق دفع مرنة",
     description:
-      "اطلب بثقة وادفع نقداً عند وصول طلبك إلى بابك، دون أي دفع مسبق.",
+      "ادفع نقداً عند الاستلام، أو عبر شام كاش بعربون مقدّم والباقي عند وصول طلبك.",
   },
   {
     icon: Shirt,
@@ -56,9 +56,9 @@ const steps = [
   },
   {
     number: "3",
-    title: "اطلب وادفع عند الاستلام",
+    title: "اطلب واختر طريقة الدفع",
     description:
-      "أضف تصميمك إلى السلة، أدخل بيانات التوصيل، وادفع نقداً عند وصول طلبك.",
+      "أضف تصميمك إلى السلة، أدخل بيانات التوصيل، وادفع نقداً عند الاستلام أو بعربون شام كاش.",
   },
 ];
 
@@ -87,7 +87,7 @@ export default async function HomePage() {
             <p className="max-w-xl text-base leading-8 text-muted-foreground sm:text-lg">
               تيشيرتات وهوديات جاهزة للارتداء، أو ابدأ من قطعة فارغة وارفع صورتك
               وأضف نصك لتشاهد تصميمك على القطعة قبل الطلب. مقاسات من S حتى XXL،
-              والدفع عند الاستلام.
+              والدفع عند الاستلام أو شام كاش بعربون مقدّم.
             </p>
             <div className="flex flex-col gap-3 sm:flex-row">
               <Link href="/studio" className={buttonVariants({ size: "lg" })}>
@@ -105,7 +105,7 @@ export default async function HomePage() {
             <ul className="flex flex-wrap gap-x-6 gap-y-2 pt-2 text-sm text-muted-foreground">
               <li className="inline-flex items-center gap-1.5">
                 <Banknote className="size-4 text-brand" aria-hidden="true" />
-                الدفع عند الاستلام
+                الدفع عند الاستلام أو شام كاش
               </li>
               <li className="inline-flex items-center gap-1.5">
                 <BadgeCheck className="size-4 text-brand" aria-hidden="true" />

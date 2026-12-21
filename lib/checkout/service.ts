@@ -30,8 +30,10 @@ export type PlaceOrderServiceResult =
 export type PlaceOrderInput = {
   customer: CheckoutCustomer;
   lines: CheckoutLine[];
-  /** Provider id from the form (`cod` today; gateways plug in later). */
+  /** Provider id from the form (`cod` / `sham_cash`). */
   paymentMethod: string;
+  /** Optional Sham Cash transfer reference entered at checkout. */
+  paymentReference?: string;
 };
 
 /**
@@ -67,6 +69,9 @@ export async function placeOrder(
   const payload: PlaceOrderPayload = {
     customer: input.customer,
     payment_method: provider.id,
+    ...(input.paymentReference
+      ? { payment_reference: input.paymentReference }
+      : {}),
     items: provider.buildItems(input.lines),
   };
 

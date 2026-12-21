@@ -5,6 +5,10 @@ import { Container } from "@/components/ui/Container";
 import { getCatalog } from "@/lib/catalog/queries";
 import { displaySypRate } from "@/lib/catalog/selectors";
 import { getSupportWhatsAppUrl } from "@/lib/constants";
+import {
+  DEFAULT_SHAM_CASH_DEPOSIT_PERCENT,
+  isValidDepositPercent,
+} from "@/lib/checkout/sham-cash";
 
 export const metadata: Metadata = {
   title: "تم تأكيد الطلب",
@@ -26,7 +30,24 @@ async function ConfirmationContents() {
     "مرحباً! لدي استفسار حول طلبي في ستايلك.",
   );
 
-  return <OrderConfirmation sypRate={sypRate} whatsappUrl={whatsappUrl} />;
+  const shamCashAccount = settings?.shamCashAccountNumber
+    ? {
+        accountNumber: settings.shamCashAccountNumber,
+        accountName: settings.shamCashAccountName ?? "",
+        instructions: settings.shamCashInstructions,
+        depositPercent: isValidDepositPercent(settings.shamCashDepositPercent)
+          ? settings.shamCashDepositPercent
+          : DEFAULT_SHAM_CASH_DEPOSIT_PERCENT,
+      }
+    : null;
+
+  return (
+    <OrderConfirmation
+      sypRate={sypRate}
+      whatsappUrl={whatsappUrl}
+      shamCashAccount={shamCashAccount}
+    />
+  );
 }
 
 export default function CheckoutSuccessPage() {

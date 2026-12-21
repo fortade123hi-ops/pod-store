@@ -9,7 +9,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
+  PAYMENT_METHOD_LABELS,
   type OrderStatus,
+  type PaymentMethod,
 } from "@/lib/orders/labels";
 import { escapeTelegramHtml, type TelegramSendResult } from "./client";
 
@@ -41,6 +43,8 @@ export type RecentOrderItem = {
   status: OrderStatus;
   status_label_ar: string;
   total_usd: number;
+  payment_method: PaymentMethod;
+  payment_method_label_ar: string;
   customer_name: string;
   city: string;
   created_at: string;
@@ -78,6 +82,8 @@ export type StoreReportData = {
     today_count: number;
     today_revenue_usd: number;
     total_revenue_usd: number;
+    sham_cash_count: number;
+    pending_deposits_count: number;
     recent: RecentOrderItem[];
   } | null;
   messages: {
@@ -288,7 +294,7 @@ async function loadDatabaseReport(now: Date): Promise<
       supabase
         .from("orders")
         .select(
-          "order_number, status, total, customer_name, city, created_at",
+          "order_number, status, total, payment_method, deposit_verified_at, customer_name, city, created_at",
         )
         .order("created_at", { ascending: false }),
       supabase
@@ -312,9 +318,17 @@ async function loadDatabaseReport(now: Date): Promise<
   let todayCount = 0;
   let todayRevenueCents = 0;
   let totalRevenueCents = 0;
+  let shamCashCount = 0;
+  let pendingDepositsCount = 0;
 
   for (const order of orderRows) {
     if (order.status in counts) counts[order.status] += 1;
+    if (order.payment_method === "sham_cash") {
+      shamCashCount += 1;
+      if (!order.deposit_verified_at && order.status !== "cancelled") {
+        pendingDepositsCount += 1;
+      }
+    }
     if (order.status === "cancelled") continue;
     totalRevenueCents += order.total;
     if (damascusDateKey(order.created_at) === todayKey) {
@@ -358,11 +372,16 @@ async function loadDatabaseReport(now: Date): Promise<
         today_count: todayCount,
         today_revenue_usd: roundUsd(todayRevenueCents),
         total_revenue_usd: roundUsd(totalRevenueCents),
+        sham_cash_count: shamCashCount,
+        pending_deposits_count: pendingDepositsCount,
         recent: orderRows.slice(0, 5).map((order) => ({
           order_number: order.order_number,
           status: order.status,
           status_label_ar: ORDER_STATUS_LABELS[order.status],
           total_usd: roundUsd(order.total),
+          payment_method: order.payment_method,
+          payment_method_label_ar:
+            PAYMENT_METHOD_LABELS[order.payment_method] ?? order.payment_method,
           customer_name: order.customer_name,
           city: order.city,
           created_at: order.created_at,
@@ -493,14 +512,24 @@ export function formatStoreReport(
         ? `• قيد التوصيل: ${c.shipped} · تم التسليم: ${c.delivered} · ملغى: ${c.cancelled}`
         : `• Shipped: ${c.shipped} · Delivered: ${c.delivered} · Cancelled: ${c.cancelled}`,
     );
+    lines.push(
+      ar
+        ? `• شام كاش: ${o.sham_cash_count} طلب · عربون بانتظار التحقق: <b>${o.pending_deposits_count}</b>`
+        : `• Sham Cash: ${o.sham_cash_count} orders · Deposits awaiting verification: <b>${o.pending_deposits_count}</b>`,
+    );
     if (o.recent.length > 0) {
       lines.push(ar ? "<b>أحدث الطلبات</b>" : "<b>Latest orders</b>");
       for (const order of o.recent) {
         const statusLabel = ar
           ? order.status_label_ar
           : STATUS_LABELS_EN[order.status];
+        const methodLabel = ar
+          ? order.payment_method_label_ar
+          : order.payment_method === "sham_cash"
+            ? "Sham Cash"
+            : "COD";
         lines.push(
-          `• <code>${escapeTelegramHtml(order.order_number)}</code> — ${escapeTelegramHtml(order.customer_name)} — ${formatUsd(order.total_usd)} — ${escapeTelegramHtml(statusLabel)}`,
+          `• <code>${escapeTelegramHtml(order.order_number)}</code> — ${escapeTelegramHtml(order.customer_name)} — ${formatUsd(order.total_usd)} — ${escapeTelegramHtml(statusLabel)} — ${escapeTelegramHtml(methodLabel)}`,
         );
       }
     }

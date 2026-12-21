@@ -32,8 +32,10 @@ import {
   type AdminOrderItem,
 } from "@/lib/admin/queries";
 import { adminCardClass } from "@/lib/admin/styles";
+import { verifyDepositAction } from "@/lib/admin/order-actions";
 import { GARMENT_TYPE_LABELS } from "@/lib/catalog/constants";
 import { formatDateTime, formatSYP, formatUSD } from "@/lib/format";
+import { PAYMENT_METHOD_LABELS } from "@/lib/orders/labels";
 import { SIDE_LABELS } from "@/lib/studio/constants";
 import { formatFileSize } from "@/lib/studio/format";
 import { cn } from "@/lib/utils";
@@ -431,7 +433,7 @@ async function OrderDetailContent({
           <div className="flex flex-wrap items-center gap-2">
             <PaymentStatusBadge status={order.payment_status} />
             <span className="inline-flex items-center rounded-full border border-border bg-card px-3 py-1 text-xs font-bold text-muted-foreground">
-              الدفع عند الاستلام
+              {PAYMENT_METHOD_LABELS[order.payment_method]}
             </span>
           </div>
         </div>
@@ -562,6 +564,26 @@ async function OrderDetailContent({
                   {formatUSD(order.total)}
                 </dd>
               </div>
+              {order.payment_method === "sham_cash" ? (
+                <>
+                  <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+                    <dt className="text-muted-foreground">
+                      العربون المقدّم (شام كاش)
+                    </dt>
+                    <dd className="font-bold tabular-nums text-foreground">
+                      {formatUSD(order.deposit_amount)}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-muted-foreground">
+                      الباقي عند الاستلام
+                    </dt>
+                    <dd className="font-bold tabular-nums text-foreground">
+                      {formatUSD(order.remaining_amount)}
+                    </dd>
+                  </div>
+                </>
+              ) : null}
               {sypRate != null ? (
                 <div className="flex items-center justify-between gap-3 text-xs">
                   <dt className="text-muted-foreground">المقابل التقريبي</dt>
@@ -571,6 +593,56 @@ async function OrderDetailContent({
                 </div>
               ) : null}
             </dl>
+            {order.payment_method === "sham_cash" ? (
+              <div className="mt-4 space-y-3 rounded-2xl border border-brand/25 bg-brand-soft/40 p-3.5 text-xs">
+                <div>
+                  <p className="font-semibold text-muted-foreground">
+                    رقم عملية التحويل
+                  </p>
+                  <p
+                    dir="ltr"
+                    className="mt-1 break-all text-start font-mono text-sm font-extrabold text-foreground"
+                  >
+                    {order.payment_reference || "لم يُدخل رقم العملية"}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand/15 pt-3">
+                  <p
+                    className={cn(
+                      "font-bold",
+                      order.deposit_verified_at
+                        ? "text-success"
+                        : "text-warning",
+                    )}
+                  >
+                    {order.deposit_verified_at
+                      ? `تم تأكيد استلام العربون في ${formatDateTime(order.deposit_verified_at)}`
+                      : "العربون بانتظار التحقق"}
+                  </p>
+                  <form action={verifyDepositAction}>
+                    <input type="hidden" name="order_id" value={order.id} />
+                    <input
+                      type="hidden"
+                      name="verified"
+                      value={order.deposit_verified_at ? "0" : "1"}
+                    />
+                    <button
+                      type="submit"
+                      className={buttonVariants({
+                        variant: order.deposit_verified_at
+                          ? "outline"
+                          : "primary",
+                        size: "sm",
+                      })}
+                    >
+                      {order.deposit_verified_at
+                        ? "إلغاء تأكيد الاستلام"
+                        : "تأكيد استلام العربون"}
+                    </button>
+                  </form>
+                </div>
+              </div>
+            ) : null}
             <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
               {itemCount} {itemCount === 1 ? "قطعة" : "قطع"} في{" "}
               {order.items.length} {order.items.length === 1 ? "عنصر" : "عناصر"}

@@ -291,6 +291,30 @@ export const settingsFormSchema = z.object({
   shipping_fee: usdField("قيمة التوصيل"),
   free_shipping_threshold: optionalUsdField,
   cod_enabled: z.boolean(),
+  sham_cash_enabled: z.boolean(),
+  sham_cash_deposit_percent: z
+    .string()
+    .trim()
+    .min(1, "يرجى إدخال نسبة العربون.")
+    .refine(
+      (value) => parseInteger(value, { min: 1, max: 100 }) !== null,
+      "أدخل نسبة عربون صحيحة بين 1 و100 (مثال: 20).",
+    )
+    .transform(
+      (value) => parseInteger(value, { min: 1, max: 100 }) as number,
+    ),
+  sham_cash_account_number: optionalText(
+    60,
+    "رقم حساب شام كاش أطول من المسموح (60 حرفاً كحد أقصى).",
+  ),
+  sham_cash_account_name: optionalText(
+    100,
+    "اسم مستلم شام كاش أطول من المسموح (100 حرف كحد أقصى).",
+  ),
+  sham_cash_instructions: optionalText(
+    500,
+    "تعليمات شام كاش أطول من المسموح (500 حرف كحد أقصى).",
+  ),
   whatsapp_number: z
     .string()
     .trim()

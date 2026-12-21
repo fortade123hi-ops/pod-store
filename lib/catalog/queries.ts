@@ -48,7 +48,7 @@ export async function getCatalog(): Promise<LoadResult<CatalogData>> {
       supabase
         .from("store_settings")
         .select(
-          "syp_exchange_rate, shipping_fee, free_shipping_threshold, cod_enabled, whatsapp_number, contact_email, contact_phone",
+          "syp_exchange_rate, shipping_fee, free_shipping_threshold, cod_enabled, sham_cash_enabled, sham_cash_deposit_percent, sham_cash_account_number, sham_cash_account_name, sham_cash_instructions, whatsapp_number, contact_email, contact_phone",
         )
         .eq("id", 1)
         .maybeSingle(),
@@ -104,6 +104,11 @@ export async function getCatalog(): Promise<LoadResult<CatalogData>> {
           shippingFeeCents: settingsRow.shipping_fee,
           freeShippingThresholdCents: settingsRow.free_shipping_threshold,
           codEnabled: settingsRow.cod_enabled,
+          shamCashEnabled: settingsRow.sham_cash_enabled,
+          shamCashDepositPercent: settingsRow.sham_cash_deposit_percent,
+          shamCashAccountNumber: settingsRow.sham_cash_account_number,
+          shamCashAccountName: settingsRow.sham_cash_account_name,
+          shamCashInstructions: settingsRow.sham_cash_instructions,
           whatsappNumber: settingsRow.whatsapp_number,
           contactEmail: settingsRow.contact_email,
           contactPhone: settingsRow.contact_phone,

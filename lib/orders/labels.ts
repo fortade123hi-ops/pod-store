@@ -28,7 +28,13 @@ export const PAYMENT_STATUSES = [
 
 export const PAYMENT_METHODS = [
   "cod",
+  "sham_cash",
 ] as const satisfies readonly PaymentMethod[];
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  cod: "الدفع عند الاستلام",
+  sham_cash: "شام كاش (عربون مقدّم)",
+};
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending: "بانتظار التأكيد",

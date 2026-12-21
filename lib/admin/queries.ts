@@ -31,7 +31,7 @@ type AdminSupabase = ReturnType<typeof createAdminClient>;
 
 /* Explicit column lists (avoid `select("*")` payload bloat). */
 const ORDER_COLUMNS =
-  "id, order_number, user_id, status, payment_method, payment_status, currency, subtotal, shipping_fee, discount_total, total, customer_name, customer_phone, city, address_line, notes, admin_notes, created_at, updated_at";
+  "id, order_number, user_id, status, payment_method, payment_status, currency, subtotal, shipping_fee, discount_total, total, deposit_amount, remaining_amount, payment_reference, deposit_verified_at, customer_name, customer_phone, city, address_line, notes, admin_notes, created_at, updated_at";
 const ORDER_ITEM_COLUMNS =
   "id, order_id, kind, product_id, variant_id, design_id, product_title, garment_type, color_name, color_hex, size, quantity, unit_price, line_total, print_file_path, design_snapshot, created_at";
 const ORDER_ITEM_FILE_COLUMNS =
@@ -45,7 +45,7 @@ const PRODUCT_VARIANT_COLUMNS =
 const PRODUCT_IMAGE_COLUMNS =
   "id, product_id, storage_path, alt, sort_order, created_at";
 const STORE_SETTINGS_COLUMNS =
-  "id, store_name, currency, syp_exchange_rate, shipping_fee, free_shipping_threshold, cod_enabled, whatsapp_number, contact_email, contact_phone, updated_at";
+  "id, store_name, currency, syp_exchange_rate, shipping_fee, free_shipping_threshold, cod_enabled, sham_cash_enabled, sham_cash_deposit_percent, sham_cash_account_number, sham_cash_account_name, sham_cash_instructions, whatsapp_number, contact_email, contact_phone, updated_at";
 
 function fail(context: string, message: string): never {
   console.error(`[admin/queries] ${context}: ${message}`);

@@ -10,7 +10,7 @@ import { getEnabledProviders } from "@/lib/checkout/providers";
 export const metadata: Metadata = {
   title: "إتمام الطلب",
   description:
-    "أكمل بيانات التوصيل واختر طريقة الدفع لتأكيد طلبك من ستايلك — الدفع عند الاستلام.",
+    "أكمل بيانات التوصيل واختر طريقة الدفع لتأكيد طلبك من ستايلك — الدفع عند الاستلام أو شام كاش بعربون مقدّم.",
   robots: { index: false, follow: true },
 };
 
@@ -32,8 +32,8 @@ async function CheckoutContents() {
   }
 
   const settings = result.data.settings;
-  const providers = getEnabledProviders(settings).map(
-    ({ id, label, description }) => ({ id, label, description }),
+  const providers = getEnabledProviders(settings).map((provider) =>
+    provider.buildOption(settings),
   );
 
   return (

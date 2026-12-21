@@ -42,6 +42,14 @@ export async function updateSettingsAction(
     shipping_fee: readString(formData, "shipping_fee"),
     free_shipping_threshold: readString(formData, "free_shipping_threshold"),
     cod_enabled: readCheckbox(formData, "cod_enabled"),
+    sham_cash_enabled: readCheckbox(formData, "sham_cash_enabled"),
+    sham_cash_deposit_percent: readString(
+      formData,
+      "sham_cash_deposit_percent",
+    ),
+    sham_cash_account_number: readString(formData, "sham_cash_account_number"),
+    sham_cash_account_name: readString(formData, "sham_cash_account_name"),
+    sham_cash_instructions: readString(formData, "sham_cash_instructions"),
     whatsapp_number: readString(formData, "whatsapp_number"),
     contact_email: readString(formData, "contact_email"),
     contact_phone: readString(formData, "contact_phone"),
@@ -62,6 +70,11 @@ export async function updateSettingsAction(
     shipping_fee: parsed.data.shipping_fee,
     free_shipping_threshold: parsed.data.free_shipping_threshold,
     cod_enabled: parsed.data.cod_enabled,
+    sham_cash_enabled: parsed.data.sham_cash_enabled,
+    sham_cash_deposit_percent: parsed.data.sham_cash_deposit_percent,
+    sham_cash_account_number: parsed.data.sham_cash_account_number,
+    sham_cash_account_name: parsed.data.sham_cash_account_name,
+    sham_cash_instructions: parsed.data.sham_cash_instructions,
     whatsapp_number: parsed.data.whatsapp_number,
     contact_email: parsed.data.contact_email,
     contact_phone: parsed.data.contact_phone,
@@ -73,6 +86,11 @@ export async function updateSettingsAction(
     shipping_fee: number;
     free_shipping_threshold: number | null;
     cod_enabled: boolean;
+    sham_cash_enabled: boolean;
+    sham_cash_deposit_percent: number;
+    sham_cash_account_number: string | null;
+    sham_cash_account_name: string | null;
+    sham_cash_instructions: string | null;
     whatsapp_number: string | null;
     contact_email: string | null;
     contact_phone: string | null;
@@ -83,7 +101,7 @@ export async function updateSettingsAction(
     const { data: existing, error: existingError } = await supabase
       .from("store_settings")
       .select(
-        "store_name, syp_exchange_rate, shipping_fee, free_shipping_threshold, cod_enabled, whatsapp_number, contact_email, contact_phone",
+        "store_name, syp_exchange_rate, shipping_fee, free_shipping_threshold, cod_enabled, sham_cash_enabled, sham_cash_deposit_percent, sham_cash_account_number, sham_cash_account_name, sham_cash_instructions, whatsapp_number, contact_email, contact_phone",
       )
       .eq("id", 1)
       .maybeSingle();
@@ -138,6 +156,18 @@ export async function updateSettingsAction(
       `• الدفع عند الاستلام: ${values.cod_enabled ? "مفعّل" : "معطّل"}`,
     );
     settingsChanges.push(
+      `• شام كاش: ${values.sham_cash_enabled ? "مفعّل" : "معطّل"}`,
+    );
+    settingsChanges.push(
+      `• نسبة عربون شام كاش: ${values.sham_cash_deposit_percent}%`,
+    );
+    settingsChanges.push(
+      `• حساب شام كاش: ${formatSettingText(values.sham_cash_account_number)}`,
+    );
+    settingsChanges.push(
+      `• اسم مستلم شام كاش: ${formatSettingText(values.sham_cash_account_name)}`,
+    );
+    settingsChanges.push(
       `• واتساب: ${formatSettingText(values.whatsapp_number)}`,
     );
     settingsChanges.push(
@@ -174,6 +204,39 @@ export async function updateSettingsAction(
       settingsChanges.push(
         `• الدفع عند الاستلام: ${prev.cod_enabled ? "مفعّل" : "معطّل"} → ${values.cod_enabled ? "مفعّل" : "معطّل"}`,
       );
+    }
+    if (prev.sham_cash_enabled !== values.sham_cash_enabled) {
+      settingsChanges.push(
+        `• شام كاش: ${prev.sham_cash_enabled ? "مفعّل" : "معطّل"} → ${values.sham_cash_enabled ? "مفعّل" : "معطّل"}`,
+      );
+    }
+    if (
+      Number(prev.sham_cash_deposit_percent) !==
+      values.sham_cash_deposit_percent
+    ) {
+      settingsChanges.push(
+        `• نسبة عربون شام كاش: ${prev.sham_cash_deposit_percent}% → ${values.sham_cash_deposit_percent}%`,
+      );
+    }
+    if (
+      (prev.sham_cash_account_number ?? null) !==
+      values.sham_cash_account_number
+    ) {
+      settingsChanges.push(
+        `• حساب شام كاش: ${formatSettingText(prev.sham_cash_account_number)} → ${formatSettingText(values.sham_cash_account_number)}`,
+      );
+    }
+    if (
+      (prev.sham_cash_account_name ?? null) !== values.sham_cash_account_name
+    ) {
+      settingsChanges.push(
+        `• اسم مستلم شام كاش: ${formatSettingText(prev.sham_cash_account_name)} → ${formatSettingText(values.sham_cash_account_name)}`,
+      );
+    }
+    if (
+      (prev.sham_cash_instructions ?? null) !== values.sham_cash_instructions
+    ) {
+      settingsChanges.push("• تعليمات شام كاش: تم تحديثها");
     }
     if ((prev.whatsapp_number ?? null) !== values.whatsapp_number) {
       settingsChanges.push(

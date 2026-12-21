@@ -1,12 +1,13 @@
 import type { StoreSettings } from "@/lib/catalog/types";
 import { codProvider } from "@/lib/checkout/providers/cod";
+import { shamCashProvider } from "@/lib/checkout/providers/sham-cash";
 import type { CheckoutProvider } from "@/lib/checkout/providers/types";
 
 /**
  * Registered payment providers in display order. Add new gateways here once
  * their server hook (e.g. Stripe Checkout Session) is implemented.
  */
-const PROVIDERS: readonly CheckoutProvider[] = [codProvider];
+const PROVIDERS: readonly CheckoutProvider[] = [codProvider, shamCashProvider];
 
 export function getCheckoutProvider(
   id: string | null | undefined,

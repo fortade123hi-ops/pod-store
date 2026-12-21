@@ -9,6 +9,7 @@ import { normalizePhone } from "@/lib/format";
 import {
   ORDER_STATUSES,
   PAYMENT_METHODS,
+  PAYMENT_STATUSES,
 } from "@/lib/orders/labels";
 
 /* ------------------------------------------------------------------ */
@@ -48,6 +49,10 @@ export const checkoutFormSchema = z.object({
     .string()
     .trim()
     .max(500, "الملاحظات أطول من المسموح (500 حرف كحد أقصى)."),
+  payment_reference: z
+    .string()
+    .trim()
+    .max(100, "رقم عملية التحويل أطول من المسموح (100 حرف كحد أقصى)."),
 });
 
 /** First error message per field, ready for inline display. */
@@ -134,9 +139,17 @@ export const orderSummarySchema = z.object({
   order_number: z.string().min(1),
   status: z.enum(ORDER_STATUSES),
   payment_method: z.enum(PAYMENT_METHODS),
+  payment_status: z.enum(PAYMENT_STATUSES),
   currency: z.string().min(1),
   subtotal: z.number().int().nonnegative(),
   shipping_fee: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
+  deposit_amount: z.number().int().nonnegative(),
+  remaining_amount: z.number().int().nonnegative(),
+  deposit_percent: z.number().int().min(0).max(100),
+  payment_reference: z.string().nullable(),
+  payment_account_number: z.string().nullable(),
+  payment_account_name: z.string().nullable(),
+  payment_instructions: z.string().nullable(),
   created_at: z.string().min(1),
 });

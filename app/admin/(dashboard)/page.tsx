@@ -113,8 +113,8 @@ async function OverviewContent() {
             نظرة عامة
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-muted-foreground">
-            متابعة سريعة لطلبات الدفع عند الاستلام، وحالة المنتجات والمخزون،
-            وإعدادات المتجر.
+            متابعة سريعة لطلبات الدفع عند الاستلام وطلبات شام كاش، وحالة المنتجات
+            والمخزون، وإعدادات المتجر.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -223,6 +223,16 @@ async function OverviewContent() {
                 </dt>
                 <dd className="mt-0.5 font-bold text-foreground">
                   {settings.cod_enabled ? "مفعّل" : "متوقف"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold text-muted-foreground">
+                  شام كاش
+                </dt>
+                <dd className="mt-0.5 font-bold text-foreground">
+                  {settings.sham_cash_enabled
+                    ? `مفعّل (عربون ${settings.sham_cash_deposit_percent}%)`
+                    : "متوقف"}
                 </dd>
               </div>
             </dl>

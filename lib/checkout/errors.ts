@@ -49,6 +49,10 @@ const FIELD_CODES: Record<
     field: "address",
     message: "يرجى إدخال عنوان التوصيل.",
   },
+  invalid_payment_reference: {
+    field: "payment_reference",
+    message: "رقم عملية التحويل أطول من المسموح (100 حرف كحد أقصى).",
+  },
 };
 
 const MESSAGES: Record<string, string> = {
@@ -56,6 +60,8 @@ const MESSAGES: Record<string, string> = {
     "المتجر غير مهيأ لاستقبال الطلبات حالياً. يرجى المحاولة لاحقاً أو التواصل معنا.",
   unsupported_payment_method:
     "طريقة الدفع المختارة غير متاحة حالياً. يرجى التواصل معنا لإتمام طلبك.",
+  sham_cash_not_configured:
+    "الدفع عبر شام كاش غير مهيأ بالكامل حالياً. يرجى اختيار الدفع عند الاستلام أو التواصل معنا.",
   empty_order:
     "سلة التسوق فارغة. أضف قطعة واحدة على الأقل قبل إتمام الطلب.",
   invalid_cart:

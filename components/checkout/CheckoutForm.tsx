@@ -18,6 +18,7 @@ import {
   Loader2,
   Lock,
   TriangleAlert,
+  Wallet,
 } from "lucide-react";
 import { CartSkeleton } from "@/components/cart/CartSkeleton";
 import { EmptyCart } from "@/components/cart/EmptyCart";
@@ -37,8 +38,13 @@ import {
   buildReceiptItems,
   saveReceipt,
 } from "@/lib/checkout/receipt";
+import {
+  DEFAULT_SHAM_CASH_DEPOSIT_PERCENT,
+  calculateShamCashSplit,
+} from "@/lib/checkout/sham-cash";
 import type {
   CheckoutField,
+  CheckoutProviderOption,
   PlaceOrderActionResult,
 } from "@/lib/checkout/types";
 import { getSupportWhatsAppUrl } from "@/lib/constants";
@@ -46,11 +52,7 @@ import { formatSYP, formatUSD } from "@/lib/format";
 import { useIsClient } from "@/lib/hooks/useIsClient";
 import { cn } from "@/lib/utils";
 
-export type CheckoutProviderOption = {
-  id: string;
-  label: string;
-  description: string;
-};
+export type { CheckoutProviderOption };
 
 type CheckoutFormProps = {
   /** `null` when `store_settings` has no row yet. */
@@ -65,6 +67,7 @@ type FormValues = {
   city: string;
   address: string;
   notes: string;
+  payment_reference: string;
 };
 
 const EMPTY_VALUES: FormValues = {
@@ -73,6 +76,7 @@ const EMPTY_VALUES: FormValues = {
   city: "",
   address: "",
   notes: "",
+  payment_reference: "",
 };
 
 const FIELD_IDS: Record<CheckoutField, string> = {
@@ -81,6 +85,7 @@ const FIELD_IDS: Record<CheckoutField, string> = {
   city: "checkout-city",
   address: "checkout-address",
   notes: "checkout-notes",
+  payment_reference: "checkout-payment-reference",
 };
 
 const inputClass =
@@ -251,7 +256,7 @@ export function CheckoutForm({ settings, providers }: CheckoutFormProps) {
   if (providers.length === 0) {
     return (
       <NoticeCard
-        title="الدفع عند الاستلام غير متاح حالياً"
+        title="لا تتوفر طريقة دفع مفعّلة حالياً"
         description="لا تتوفر حالياً أي طريقة دفع مفعّلة على الموقع. يمكنك التواصل معنا عبر واتساب لإتمام طلبك، أو العودة إلى السلة."
         whatsappUrl={whatsappUrl}
       />
@@ -271,6 +276,13 @@ export function CheckoutForm({ settings, providers }: CheckoutFormProps) {
   const cityError = fieldError("city");
   const addressError = fieldError("address");
   const notesError = fieldError("notes");
+  const referenceError = fieldError("payment_reference");
+  const isShamCash = activeProvider.id === "sham_cash";
+  const depositPercent =
+    activeProvider.depositPercent ?? DEFAULT_SHAM_CASH_DEPOSIT_PERCENT;
+  const shamCashSplit = isShamCash
+    ? calculateShamCashSplit(totals.totalCents, depositPercent)
+    : null;
 
   return (
     <form
@@ -540,10 +552,17 @@ export function CheckoutForm({ settings, providers }: CheckoutFormProps) {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2 text-sm font-extrabold">
-                        <Banknote
-                          className="size-4 text-brand"
-                          aria-hidden="true"
-                        />
+                        {provider.id === "sham_cash" ? (
+                          <Wallet
+                            className="size-4 text-brand"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Banknote
+                            className="size-4 text-brand"
+                            aria-hidden="true"
+                          />
+                        )}
                         {provider.label}
                       </span>
                       <span className="mt-1 block text-xs leading-6 text-muted-foreground">
@@ -555,6 +574,114 @@ export function CheckoutForm({ settings, providers }: CheckoutFormProps) {
               })}
             </div>
           </fieldset>
+
+          {isShamCash && shamCashSplit && (
+            <div className="mt-5 space-y-4 rounded-2xl border border-brand/20 bg-brand-soft/40 p-4 sm:p-5">
+              <div>
+                <h3 className="text-sm font-extrabold">
+                  تفاصيل الدفع عبر شام كاش
+                </h3>
+                <p className="mt-1 text-xs leading-6 text-muted-foreground">
+                  {activeProvider.instructions ??
+                    "حوّل مبلغ العربون عبر تطبيق شام كاش إلى رقم الحساب أدناه، ثم أدخل رقم عملية التحويل إن توفّر. سنتواصل معك لتأكيد استلام العربون قبل بدء التجهيز."}
+                </p>
+              </div>
+
+              <dl className="grid gap-2 rounded-xl bg-background/70 p-3.5 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="text-muted-foreground">
+                    العربون المطلوب الآن ({depositPercent}%)
+                  </dt>
+                  <dd className="text-end">
+                    <span dir="ltr" className="font-extrabold tabular-nums">
+                      {formatUSD(shamCashSplit.depositCents)}
+                    </span>
+                    {sypRate != null && (
+                      <span className="block text-[11px] text-muted-foreground">
+                        ≈ {formatSYP(shamCashSplit.depositCents, sypRate)}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="text-muted-foreground">
+                    الباقي نقداً عند الاستلام
+                  </dt>
+                  <dd className="text-end">
+                    <span dir="ltr" className="font-bold tabular-nums">
+                      {formatUSD(shamCashSplit.remainingCents)}
+                    </span>
+                    {sypRate != null && (
+                      <span className="block text-[11px] text-muted-foreground">
+                        ≈ {formatSYP(shamCashSplit.remainingCents, sypRate)}
+                      </span>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+
+              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    رقم حساب شام كاش
+                  </dt>
+                  <dd
+                    dir="ltr"
+                    className="mt-0.5 break-all font-mono text-base font-extrabold tabular-nums text-start"
+                  >
+                    {activeProvider.accountNumber ?? "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    اسم المستلم
+                  </dt>
+                  <dd className="mt-0.5 font-bold">
+                    {activeProvider.accountName ?? "—"}
+                  </dd>
+                </div>
+              </dl>
+
+              <div>
+                <label
+                  htmlFor={FIELD_IDS.payment_reference}
+                  className="mb-1.5 block text-sm font-bold"
+                >
+                  رقم عملية التحويل{" "}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    (اختياري)
+                  </span>
+                </label>
+                <input
+                  id={FIELD_IDS.payment_reference}
+                  name="payment_reference"
+                  type="text"
+                  dir="ltr"
+                  maxLength={100}
+                  placeholder="مثال: 123456789"
+                  value={values.payment_reference}
+                  onChange={(event) =>
+                    handleChange("payment_reference", event)
+                  }
+                  aria-invalid={referenceError ? true : undefined}
+                  aria-describedby={
+                    referenceError
+                      ? `${FIELD_IDS.payment_reference}-error`
+                      : undefined
+                  }
+                  className={cn(inputClass, "h-12 text-start tabular-nums")}
+                />
+                <FieldError
+                  id={`${FIELD_IDS.payment_reference}-error`}
+                  message={referenceError}
+                />
+                <p className="mt-1.5 text-[11px] leading-5 text-muted-foreground">
+                  إن لم يتوفر رقم العملية الآن يمكنك إرساله لنا لاحقاً عبر
+                  واتساب بعد التحويل.
+                </p>
+              </div>
+            </div>
+          )}
         </section>
       </div>
 
@@ -621,6 +748,27 @@ export function CheckoutForm({ settings, providers }: CheckoutFormProps) {
             sypRate={sypRate}
           />
 
+          {isShamCash && shamCashSplit && (
+            <dl className="mt-4 space-y-2 rounded-2xl bg-muted/60 px-3.5 py-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="font-semibold text-muted-foreground">
+                  العربون الآن عبر شام كاش ({depositPercent}%)
+                </dt>
+                <dd dir="ltr" className="font-extrabold tabular-nums">
+                  {formatUSD(shamCashSplit.depositCents)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="font-semibold text-muted-foreground">
+                  الباقي نقداً عند الاستلام
+                </dt>
+                <dd dir="ltr" className="font-extrabold tabular-nums">
+                  {formatUSD(shamCashSplit.remainingCents)}
+                </dd>
+              </div>
+            </dl>
+          )}
+
           <button
             type="submit"
             disabled={isPending}
@@ -637,7 +785,9 @@ export function CheckoutForm({ settings, providers }: CheckoutFormProps) {
             ) : (
               <>
                 <Lock className="size-4" aria-hidden="true" />
-                تأكيد الطلب — {formatUSD(totals.totalCents)}
+                {isShamCash && shamCashSplit
+                  ? `تأكيد الطلب — ادفع ${formatUSD(shamCashSplit.depositCents)} الآن`
+                  : `تأكيد الطلب — ${formatUSD(totals.totalCents)}`}
               </>
             )}
           </button>

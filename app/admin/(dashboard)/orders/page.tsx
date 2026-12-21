@@ -22,6 +22,7 @@ import { formatDateTime, formatSYP, formatUSD } from "@/lib/format";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
+  PAYMENT_METHOD_LABELS,
   type OrderStatus,
 } from "@/lib/orders/labels";
 import { parsePageParam } from "@/lib/pagination";
@@ -29,7 +30,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "الطلبات",
-  description: "إدارة طلبات الدفع عند الاستلام وتحديث حالاتها.",
+  description: "إدارة طلبات الدفع عند الاستلام وطلبات شام كاش وتحديث حالاتها.",
 };
 
 const STATUS_VALUES = new Set<string>(ORDER_STATUSES);
@@ -112,8 +113,8 @@ async function OrdersContent({
             الطلبات
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-muted-foreground">
-            راجع طلبات الدفع عند الاستلام، وحدّث حالة كل طلب، وافحص التصاميم
-            المخصصة وملفات الطباعة المرفقة.
+            راجع طلبات الدفع عند الاستلام وطلبات شام كاش، وحدّث حالة كل طلب،
+            وافحص التصاميم المخصصة وملفات الطباعة المرفقة.
           </p>
         </div>
         <p className="rounded-full border border-border bg-card px-4 py-2 text-xs font-bold text-muted-foreground">
@@ -297,6 +298,9 @@ async function OrdersContent({
                     </td>
                     <td className="px-4 py-3.5 align-top">
                       <PaymentStatusBadge status={order.payment_status} />
+                      <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                        {PAYMENT_METHOD_LABELS[order.payment_method]}
+                      </p>
                     </td>
                     <td className="px-4 py-3.5 text-end align-top">
                       <Link
@@ -383,6 +387,9 @@ async function OrdersContent({
                         {order.items_count === 1 ? "قطعة" : "قطع"}
                       </span>
                       <PaymentStatusBadge status={order.payment_status} />
+                    </dd>
+                    <dd className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                      {PAYMENT_METHOD_LABELS[order.payment_method]}
                     </dd>
                   </div>
                 </dl>

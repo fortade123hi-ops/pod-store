@@ -30,5 +30,10 @@ export const codProvider: CheckoutProvider = {
     "ادفع نقداً لمندوب التوصيل عند وصول طلبك. سنتصل بك هاتفياً لتأكيد الطلب قبل التجهيز.",
   isEnabled: (settings) => settings?.codEnabled === true,
   buildItems: (lines) => lines.map(toPlaceOrderItem),
+  buildOption: () => ({
+    id: "cod",
+    label: codProvider.label,
+    description: codProvider.description,
+  }),
   confirmationPath: () => "/checkout/success",
 };

@@ -476,7 +476,7 @@ export function ProductPurchase({ product, sypRate }: ProductPurchaseProps) {
           ) : (
             <li className="inline-flex items-center gap-2">
               <Banknote className="size-4 shrink-0 text-brand" aria-hidden="true" />
-              الدفع عند الاستلام
+              الدفع عند الاستلام أو شام كاش
             </li>
           )}
           <li className="inline-flex items-center gap-2">

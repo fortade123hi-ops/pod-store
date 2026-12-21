@@ -1,5 +1,6 @@
 import "server-only";
 
+import { PAYMENT_METHOD_LABELS } from "@/lib/orders/labels";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   escapeTelegramHtml,
@@ -37,7 +38,7 @@ export async function notifyNewOrder(orderId: string): Promise<void> {
     const { data: order, error: orderError } = await supabase
       .from("orders")
       .select(
-        "id, order_number, customer_name, customer_phone, city, address_line, notes, subtotal, shipping_fee, total, payment_method, status, created_at",
+        "id, order_number, customer_name, customer_phone, city, address_line, notes, subtotal, shipping_fee, total, payment_method, deposit_amount, remaining_amount, payment_reference, status, created_at",
       )
       .eq("id", orderId)
       .maybeSingle();
@@ -102,8 +103,18 @@ export async function notifyNewOrder(orderId: string): Promise<void> {
       lines.push(`📝 ${escapeTelegramHtml(order.notes.slice(0, 300))}`);
     }
     lines.push(
-      `💰 الإجمالي: <b>${formatUsd(order.total)}</b> (${order.payment_method === "cod" ? "الدفع عند الاستلام" : escapeTelegramHtml(order.payment_method)})`,
+      `💰 الإجمالي: <b>${formatUsd(order.total)}</b> (${escapeTelegramHtml(PAYMENT_METHOD_LABELS[order.payment_method] ?? order.payment_method)})`,
     );
+    if (order.payment_method === "sham_cash") {
+      lines.push(
+        `💳 العربون المطلوب: <b>${formatUsd(order.deposit_amount)}</b> · الباقي عند الاستلام: ${formatUsd(order.remaining_amount)}`,
+      );
+      if (order.payment_reference) {
+        lines.push(
+          `🔖 رقم عملية التحويل: <code>${escapeTelegramHtml(order.payment_reference)}</code>`,
+        );
+      }
+    }
     if (items.length > 0) {
       lines.push("", "<b>المنتجات:</b>");
       for (const item of items) {

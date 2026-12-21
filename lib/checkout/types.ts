@@ -2,6 +2,7 @@ import type { CustomCartFile } from "@/lib/cart/types";
 import type {
   OrderStatus,
   PaymentMethod,
+  PaymentStatus,
 } from "@/lib/orders/labels";
 import type { Json } from "@/types/database";
 
@@ -53,7 +54,21 @@ export type PlaceOrderItem =
 export type PlaceOrderPayload = {
   customer: CheckoutCustomer;
   payment_method: PaymentMethod;
+  /** Optional Sham Cash transfer reference; ignored for COD. */
+  payment_reference?: string;
   items: PlaceOrderItem[];
+};
+
+/** Serializable payment option passed from the checkout page to the form. */
+export type CheckoutProviderOption = {
+  id: PaymentMethod;
+  label: string;
+  description: string;
+  /** Sham Cash only: deposit percentage, destination account and note. */
+  depositPercent?: number;
+  accountNumber?: string | null;
+  accountName?: string | null;
+  instructions?: string | null;
 };
 
 /** Summary returned by `place_order` (jsonb). */
@@ -62,14 +77,28 @@ export type OrderSummary = {
   order_number: string;
   status: OrderStatus;
   payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
   currency: string;
   subtotal: number;
   shipping_fee: number;
   total: number;
+  deposit_amount: number;
+  remaining_amount: number;
+  deposit_percent: number;
+  payment_reference: string | null;
+  payment_account_number: string | null;
+  payment_account_name: string | null;
+  payment_instructions: string | null;
   created_at: string;
 };
 
-export type CheckoutField = "name" | "phone" | "city" | "address" | "notes";
+export type CheckoutField =
+  | "name"
+  | "phone"
+  | "city"
+  | "address"
+  | "notes"
+  | "payment_reference";
 
 export type CheckoutFieldErrors = Partial<Record<CheckoutField, string>>;
 
@@ -79,6 +108,7 @@ export const CHECKOUT_FIELDS: readonly CheckoutField[] = [
   "city",
   "address",
   "notes",
+  "payment_reference",
 ];
 
 /** Result returned by the `placeOrderAction` server action. */

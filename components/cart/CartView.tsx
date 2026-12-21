@@ -7,6 +7,7 @@ import {
   Banknote,
   ShieldCheck,
   TriangleAlert,
+  Wallet,
 } from "lucide-react";
 import { CartItemRow } from "@/components/cart/CartItemRow";
 import { CartSkeleton } from "@/components/cart/CartSkeleton";
@@ -53,6 +54,10 @@ export function CartView({ settings }: CartViewProps) {
   const enabledProviders = getEnabledProviders(settings);
   const canCheckout = enabledProviders.length > 0;
   const codEnabled = enabledProviders.some((provider) => provider.id === "cod");
+  const shamCashProvider = enabledProviders.find(
+    (provider) => provider.id === "sham_cash",
+  );
+  const shamCashOption = shamCashProvider?.buildOption(settings) ?? null;
   const whatsappUrl = getSupportWhatsAppUrl(
     settings,
     "مرحباً! أحتاج مساعدة لإتمام طلبي في ستايلك.",
@@ -152,7 +157,7 @@ export function CartView({ settings }: CartViewProps) {
                   <span>
                     {settings === null
                       ? "تعذّر تحميل إعدادات المتجر حالياً، لذلك لا يمكن إتمام الطلب الآن. يرجى المحاولة بعد قليل."
-                      : "الدفع عند الاستلام غير متاح حالياً، لذلك لا يمكن إتمام الطلب من الموقع. "}
+                      : "لا تتوفر حالياً أي طريقة دفع مفعّلة، لذلك لا يمكن إتمام الطلب من الموقع. "}
                     {whatsappUrl && (
                       <>
                         <a
@@ -180,6 +185,17 @@ export function CartView({ settings }: CartViewProps) {
                   aria-hidden="true"
                 />
                 الدفع نقداً عند الاستلام.
+              </li>
+            )}
+            {shamCashOption && (
+              <li className="flex items-center gap-2">
+                <Wallet
+                  className="size-4 shrink-0 text-brand"
+                  aria-hidden="true"
+                />
+                شام كاش: ادفع{" "}
+                {shamCashOption.depositPercent ?? 20}% عربوناً مقدماً والباقي
+                عند الاستلام.
               </li>
             )}
             <li className="flex items-center gap-2">

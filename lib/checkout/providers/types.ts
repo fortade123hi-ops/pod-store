@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { StoreSettings } from "@/lib/catalog/types";
 import type {
   CheckoutLine,
+  CheckoutProviderOption,
   OrderSummary,
   PaymentMethod,
   PlaceOrderItem,
@@ -31,6 +32,8 @@ export interface CheckoutProvider {
   isEnabled(settings: StoreSettings | null): boolean;
   /** Convert validated checkout lines into `place_order` items. */
   buildItems(lines: CheckoutLine[]): PlaceOrderItem[];
+  /** Serializable option shown in the checkout form for current settings. */
+  buildOption(settings: StoreSettings | null): CheckoutProviderOption;
   /**
    * Optional hook that runs after `place_order` succeeds — e.g. create a
    * Stripe Checkout Session and return its hosted URL. Return `{ redirectTo }`
