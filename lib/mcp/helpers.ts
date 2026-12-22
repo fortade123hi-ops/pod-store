@@ -209,7 +209,10 @@ export function decodeBase64Image(
 
 function safeRevalidateTag(tag: string): void {
   try {
-    revalidateTag(tag, "max");
+    // MCP runs in a Route Handler, where `updateTag` is unavailable. Pass
+    // `{ expire: 0 }` so the next request waits for fresh data instead of
+    // serving stale-while-revalidate content.
+    revalidateTag(tag, { expire: 0 });
   } catch (error) {
     console.error(
       `[mcp] revalidateTag("${tag}") failed:`,
@@ -236,7 +239,7 @@ export function revalidateCatalog(productId?: string): void {
   const paths = ["/", "/shop", "/admin", "/admin/products"];
   if (productId) paths.push(`/admin/products/${productId}`);
   for (const path of paths) safeRevalidatePath(path);
-  safeRevalidatePath("/product/[slug]", "page");
+  safeRevalidatePath("/(storefront)/product/[slug]", "page");
 }
 
 /** Refresh admin pages that are not part of the cached storefront catalog. */
