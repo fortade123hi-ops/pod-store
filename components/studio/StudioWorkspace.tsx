@@ -15,6 +15,7 @@ import {
   EyeOff,
   Loader2,
   Minus,
+  Palette,
   Plus,
   Redo2,
   ShoppingBag,
@@ -77,6 +78,7 @@ import type {
   StudioCanvasState,
   StudioImageMimeType,
   StudioLayer,
+  StudioPattern,
   StudioSide,
 } from "@/lib/studio/types";
 import { cn } from "@/lib/utils";
@@ -93,6 +95,8 @@ type StudioWorkspaceProps = {
   products: CatalogProduct[];
   /** Effective SYP-per-USD rate for display, or `null` to hide SYP. */
   sypRate: number | null;
+  /** Active ready-made pattern images managed by the admin. */
+  patterns: StudioPattern[];
   initialProductSlug?: string | null;
   initialColorId?: string | null;
 };
@@ -207,6 +211,7 @@ function loadImageDimensions(
 export function StudioWorkspace({
   products,
   sypRate,
+  patterns,
   initialProductSlug = null,
   initialColorId = null,
 }: StudioWorkspaceProps) {
@@ -243,6 +248,9 @@ export function StudioWorkspace({
   const [downloadError, setDownloadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
+  const [patternsOpen, setPatternsOpen] = useState(false);
+  const [patternLoadingId, setPatternLoadingId] = useState<string | null>(null);
+  const [patternError, setPatternError] = useState<string | null>(null);
   const [added, setAdded] = useState<{ quantity: number } | null>(null);
 
   // Object URLs created for uploaded images; revoked when leaving the studio.
@@ -506,6 +514,103 @@ export function StudioWorkspace({
     if (addedCount > 0) {
       setAdded(null);
       setActionError(null);
+    }
+  }
+
+  /**
+   * Insert an admin-managed ready-made pattern as a normal image layer. The
+   * image is fetched from the public bucket, wrapped in a real PNG/JPEG `File`
+   * and measured exactly like an uploaded image so checkout/print validation
+   * keeps working unchanged.
+   */
+  async function handleSelectPattern(pattern: StudioPattern) {
+    if (isSubmitting || patternLoadingId) return;
+
+    if (layers.length >= MAX_LAYERS_PER_SIDE) {
+      setPatternError("وصلت إلى الحد الأقصى لعدد العناصر على هذا الوجه.");
+      return;
+    }
+    if (countImageLayers(canvasState) >= MAX_IMAGES_TOTAL) {
+      setPatternError(
+        `وصلت إلى الحد الأقصى لعدد الصور في التصميم الواحد (${MAX_IMAGES_TOTAL} صورة).`,
+      );
+      return;
+    }
+
+    setPatternError(null);
+    setPatternLoadingId(pattern.id);
+    const currentSide = side;
+    const currentArea = area;
+
+    try {
+      const response = await fetch(pattern.url);
+      if (!response.ok) throw new Error("fetch_failed");
+      const blob = await response.blob();
+      if (blob.size <= 0) throw new Error("empty_file");
+      if (blob.size > MAX_ORIGINAL_FILE_BYTES) throw new Error("too_large");
+
+      const urlName = decodeURIComponent(
+        pattern.url.split("?")[0].split("/").pop() ?? "",
+      );
+      const mimeType = detectImageMime(
+        new File([blob], urlName || "pattern", { type: blob.type }),
+      );
+      if (!mimeType) throw new Error("unsupported_type");
+
+      const extension = mimeType === "image/png" ? "png" : "jpg";
+      const baseName = pattern.name.trim() || "pattern";
+      const file = new File([blob], `${baseName}.${extension}`, {
+        type: mimeType,
+      });
+      const src = URL.createObjectURL(file);
+      try {
+        const dimensions = await loadImageDimensions(src);
+        const layer = createImageLayer({
+          src,
+          file,
+          originalFilename: file.name,
+          mimeType,
+          naturalWidth: dimensions.width,
+          naturalHeight: dimensions.height,
+          fileSizeBytes: file.size,
+          area: currentArea,
+        });
+        objectUrlsRef.current.add(src);
+        dispatchCanvas({
+          type: "commit",
+          update: (previous) => ({
+            ...previous,
+            [currentSide]: [...previous[currentSide], layer],
+          }),
+        });
+        setSelectedId(layer.id);
+        setPatternsOpen(false);
+        setUploadErrors([]);
+        setAdded(null);
+        setActionError(null);
+      } catch (error) {
+        URL.revokeObjectURL(src);
+        throw error;
+      }
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "";
+      if (code === "too_large") {
+        setPatternError(
+          "حجم صورة النقش أكبر من الحد الأقصى المسموح (25 ميغابايت).",
+        );
+      } else if (code === "unsupported_type") {
+        setPatternError(
+          "صيغة صورة النقش غير مدعومة. الصيغ المقبولة: PNG وJPG فقط.",
+        );
+      } else if (code === "empty_file") {
+        setPatternError("ملف النقش فارغ ولا يمكن استخدامه.");
+      } else {
+        setPatternError(
+          "تعذّر تحميل صورة النقش. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
+        );
+      }
+    } finally {
+      setPatternLoadingId(null);
     }
   }
 
@@ -936,6 +1041,25 @@ export function StudioWorkspace({
             </button>
             <button
               type="button"
+              onClick={() => {
+                setPatternError(null);
+                setPatternsOpen((open) => !open);
+              }}
+              disabled={isSubmitting || patterns.length === 0}
+              aria-expanded={patternsOpen}
+              aria-controls="studio-patterns-panel"
+              title={
+                patterns.length === 0
+                  ? "لا توجد نقشات جاهزة متاحة حالياً"
+                  : undefined
+              }
+              className={buttonVariants({ variant: "secondary", size: "md" })}
+            >
+              <Palette className="size-4" aria-hidden="true" />
+              النقشات الجاهزة
+            </button>
+            <button
+              type="button"
               onClick={handleDownloadPreview}
               disabled={!hasLayers || isSubmitting || isDownloading}
               aria-busy={isDownloading}
@@ -949,6 +1073,83 @@ export function StudioWorkspace({
               {isDownloading ? "جارٍ تجهيز المعاينة…" : "تنزيل معاينة"}
             </button>
           </div>
+
+          {patternsOpen && patterns.length > 0 && (
+            <div
+              id="studio-patterns-panel"
+              className="mt-3 rounded-2xl border border-border bg-card p-3 shadow-soft sm:p-4"
+            >
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold text-foreground">
+                    النقشات الجاهزة
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-5 text-muted-foreground">
+                    اختر نقشة لإضافتها كصورة على الوجه الحالي، ثم اسحبها أو غيّر
+                    حجمها كما تشاء.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPatternsOpen(false)}
+                  className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  إغلاق
+                </button>
+              </div>
+
+              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+                {patterns.map((pattern) => {
+                  const isBusy = patternLoadingId === pattern.id;
+                  return (
+                    <li key={pattern.id}>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectPattern(pattern)}
+                        disabled={isSubmitting || patternLoadingId !== null}
+                        aria-busy={isBusy}
+                        className="group flex w-full flex-col overflow-hidden rounded-xl border border-border bg-background p-1.5 text-start transition-colors hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <span className="relative grid aspect-square w-full place-items-center overflow-hidden rounded-lg bg-muted/40">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={pattern.url}
+                            alt={pattern.name}
+                            loading="lazy"
+                            className="size-full object-contain p-1.5"
+                          />
+                          {isBusy && (
+                            <span className="absolute inset-0 grid place-items-center bg-background/70">
+                              <Loader2
+                                className="size-5 animate-spin text-brand"
+                                aria-hidden="true"
+                              />
+                            </span>
+                          )}
+                        </span>
+                        <span className="mt-1.5 block truncate px-0.5 text-[11px] font-bold text-foreground">
+                          {pattern.name}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {patternError && (
+                <p
+                  role="alert"
+                  className="mt-3 flex items-start gap-2 rounded-xl border border-danger/25 bg-danger/5 px-3 py-2 text-xs font-semibold leading-6 text-danger"
+                >
+                  <TriangleAlert
+                    className="mt-0.5 size-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  {patternError}
+                </p>
+              )}
+            </div>
+          )}
 
           {downloadError && (
             <p
