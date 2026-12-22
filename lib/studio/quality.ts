@@ -2,7 +2,7 @@ import { GREAT_PRINT_DPI, MIN_PRINT_DPI } from "@/lib/studio/constants";
 import type { DesignQuality } from "@/lib/studio/types";
 
 export type PrintArea = {
-  /** Printable rectangle in stage units (600Ã—720 space). */
+  /** Printable rectangle in stage units (600×720 space). */
   x: number;
   y: number;
   width: number;
@@ -13,7 +13,7 @@ export type PrintArea = {
 };
 
 /**
- * Effective print resolution of an image placed at `placedWidth Ã— placedHeight`
+ * Effective print resolution of an image placed at `placedWidth × placedHeight`
  * stage units. Uses the lower of horizontal and vertical DPI so non-proportional
  * placements are judged conservatively.
  */
@@ -59,7 +59,7 @@ export function computePlacedSizeCm(
   };
 }
 
-/** Classify a DPI value into the DB enum (`ok` â‰¥ 150 DPI, otherwise `low`). */
+/** Classify a DPI value into the DB enum (`ok` ≥ 150 DPI, otherwise `low`). */
 export function qualityFromDpi(dpi: number): DesignQuality {
   if (!Number.isFinite(dpi) || dpi <= 0) return "unknown";
   return Math.round(dpi) >= MIN_PRINT_DPI ? "ok" : "low";
@@ -67,13 +67,13 @@ export function qualityFromDpi(dpi: number): DesignQuality {
 
 /** Short label for an image's DPI badge. */
 export function describeDpi(dpi: number | null, quality: DesignQuality): string {
-  if (dpi == null || dpi <= 0) return "Ø¯Ù‚Ø© Ø§Ù„Ø·Ø¨Ø§Ø¹Ø© ØºÙŠØ± Ù…Ø¹Ø±ÙˆÙØ©";
+  if (dpi == null || dpi <= 0) return "دقة الطباعة غير معروفة";
   if (quality === "ok") {
     return dpi >= GREAT_PRINT_DPI
-      ? `Ø¯Ù‚Ø© Ù…Ù…ØªØ§Ø²Ø© (${dpi} Ù†Ù‚Ø·Ø©/Ø¥Ù†Ø´)`
-      : `Ø¯Ù‚Ø© Ù…Ù†Ø§Ø³Ø¨Ø© (${dpi} Ù†Ù‚Ø·Ø©/Ø¥Ù†Ø´)`;
+      ? `دقة ممتازة (${dpi} نقطة/إنش)`
+      : `دقة مناسبة (${dpi} نقطة/إنش)`;
   }
-  return `Ø¯Ù‚Ø© Ù…Ù†Ø®ÙØ¶Ø© (${dpi} Ù†Ù‚Ø·Ø©/Ø¥Ù†Ø´)`;
+  return `دقة منخفضة (${dpi} نقطة/إنش)`;
 }
 
 /**
@@ -82,15 +82,15 @@ export function describeDpi(dpi: number | null, quality: DesignQuality): string 
  */
 export function getLowQualityWarning(options: {
   filename: string;
-  /** Accusative side adjective: "Ø§Ù„Ø£Ù…Ø§Ù…ÙŠ" / "Ø§Ù„Ø®Ù„ÙÙŠ". */
+  /** Accusative side adjective: "الأمامي" / "الخلفي". */
   sideLabel: string;
   dpi: number | null;
   quality: DesignQuality;
 }): string | null {
   if (options.quality !== "low") return null;
   const dpi = options.dpi != null ? Math.round(options.dpi) : 0;
-  return `Ø§Ù„ØµÙˆØ±Ø© Â«${options.filename}Â» Ø¹Ù„Ù‰ Ø§Ù„ÙˆØ¬Ù‡ ${options.sideLabel} Ø¨Ø¯Ù‚Ø© Ù…Ù†Ø®ÙØ¶Ø© Ù„Ù„Ø·Ø¨Ø§Ø¹Ø© (${dpi} Ù†Ù‚Ø·Ø©/Ø¥Ù†Ø´). ÙŠÙÙØ¶Ù‘Ù„ Ø±ÙØ¹ Ù†Ø³Ø®Ø© Ø£ÙˆØ¶Ø­ Ø£Ùˆ ØªØµØºÙŠØ± Ø­Ø¬Ù… Ø§Ù„ØµÙˆØ±Ø© Ø¹Ù„Ù‰ Ø§Ù„Ù‚Ø·Ø¹Ø© Ù„Ù„Ø­ØµÙˆÙ„ Ø¹Ù„Ù‰ Ø·Ø¨Ø§Ø¹Ø© Ø£ÙƒØ«Ø± Ø­Ø¯Ø©.`;
+  return `الصورة «${options.filename}» على الوجه ${options.sideLabel} بدقة منخفضة للطباعة (${dpi} نقطة/إنش). يُفضّل رفع نسخة أوضح أو تصغير حجم الصورة على القطعة للحصول على طباعة أكثر حدة.`;
 }
 
 export const QUALITY_GENERAL_NOTE =
-  "ØªÙ†Ø¨ÙŠÙ‡ Ø¬ÙˆØ¯Ø© Ø§Ù„Ø·Ø¨Ø§Ø¹Ø© Ù„Ø§ ÙŠÙ…Ù†Ø¹ Ø¥ØªÙ…Ø§Ù… Ø§Ù„Ø·Ù„Ø¨ØŒ Ù„ÙƒÙ† Ù‚Ø¯ ØªØ¸Ù‡Ø± Ø§Ù„Ù…Ù†Ø§Ø·Ù‚ Ø°Ø§Øª Ø§Ù„Ø¯Ù‚Ø© Ø§Ù„Ù…Ù†Ø®ÙØ¶Ø© Ø£Ù‚Ù„ Ø­Ø¯Ø© Ø¹Ù†Ø¯ Ø§Ù„Ø·Ø¨Ø§Ø¹Ø©.";
+  "تنبيه جودة الطباعة لا يمنع إتمام الطلب، لكن قد تظهر المناطق ذات الدقة المنخفضة أقل حدة عند الطباعة.";
