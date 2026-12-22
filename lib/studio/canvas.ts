@@ -45,7 +45,8 @@ export function createStudioId(): string {
 export function normalizeRotation(degrees: number): number {
   if (!Number.isFinite(degrees)) return 0;
   const wrapped = ((((degrees + 180) % 360) + 360) % 360) - 180;
-  return Math.round(wrapped * 100) / 100;
+  const rounded = Math.round(wrapped * 100) / 100;
+  return rounded <= -180 ? 180 : rounded;
 }
 
 /** Rough text block height (updated precisely from Konva after transforms). */
