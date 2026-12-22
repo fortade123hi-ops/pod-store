@@ -228,12 +228,15 @@ export function updateLayerInState(
 ): StudioCanvasState {
   const layers = state[side];
   if (!layers.some((layer) => layer.id === layerId)) return state;
-  return {
-    ...state,
-    [side]: layers.map((layer) =>
-      layer.id === layerId ? updater(layer) : layer,
-    ),
-  };
+  let changed = false;
+  const nextLayers = layers.map((layer) => {
+    if (layer.id !== layerId) return layer;
+    const next = updater(layer);
+    if (next !== layer) changed = true;
+    return next;
+  });
+  if (!changed) return state;
+  return { ...state, [side]: nextLayers };
 }
 
 export function countLayersInState(state: StudioCanvasState): number {
