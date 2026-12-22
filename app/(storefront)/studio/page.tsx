@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Palette } from "lucide-react";
+import { Info, Palette } from "lucide-react";
 import { CatalogUnavailable } from "@/components/catalog/CatalogUnavailable";
 import { StudioLoader } from "@/components/studio/StudioLoader";
 import { StudioSkeleton } from "@/components/studio/StudioSkeleton";
@@ -91,6 +91,32 @@ export default function StudioPage() {
           الطباعة تلقائياً وننبهك إن كانت الصورة أصغر من أن تظهر بحدة كافية.
         </p>
       </header>
+
+      <aside
+        aria-label="سياسة إرجاع القطع المصممة"
+        className="mt-6 flex max-w-3xl items-start gap-3.5 rounded-2xl border border-warning/25 bg-warning/5 p-4 sm:gap-4 sm:p-5"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-warning/10 text-warning">
+          <Info className="size-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-extrabold text-foreground sm:text-base">
+            ملاحظة مهمة حول التصميم الخاص
+          </p>
+          <p className="mt-1.5 text-sm leading-7 text-muted-foreground">
+            الملابس التي تُصمَّم أو تُطبع خصيصاً لك لا يمكن إرجاعها أو استبدالها
+            لأسباب تتعلق بتغيير المقاس أو اللون أو الرأي الشخصي، إلا إذا وصلت
+            بعيب في الطباعة أو التصنيع. في حال وجود عيب، أبلغنا خلال 48 ساعة من
+            الاستلام وسنستبدلها مجاناً.
+          </p>
+          <Link
+            href="/terms"
+            className="mt-2 inline-flex text-xs font-bold text-foreground underline decoration-warning/50 underline-offset-4 transition-colors hover:text-brand"
+          >
+            اقرأ سياسة الإرجاع والاستبدال
+          </Link>
+        </div>
+      </aside>
 
       <Suspense
         fallback={
