@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogOut,
   Package,
+  Palette,
   Settings,
   Star,
   Store,
@@ -36,6 +37,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin", label: "نظرة عامة", icon: LayoutDashboard, exact: true },
   { href: "/admin/orders", label: "الطلبات", icon: ClipboardList },
   { href: "/admin/products", label: "المنتجات والمخزون", icon: Package },
+  { href: "/admin/patterns", label: "نقشات الاستوديو", icon: Palette },
   { href: "/admin/reviews", label: "الآراء", icon: Star },
   { href: "/admin/settings", label: "إعدادات المتجر", icon: Settings },
 ];
