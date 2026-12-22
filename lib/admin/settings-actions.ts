@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { ADMIN_SESSION_EXPIRED_MESSAGE, getAdminUser } from "@/lib/admin/auth";
 import type { AdminActionState } from "@/lib/admin/types";
 import { firstFieldErrors, settingsFormSchema } from "@/lib/admin/validation";
@@ -264,9 +264,11 @@ export async function updateSettingsAction(
     runAfterResponse(() => notifyStoreChange(settingsAlert));
   }
 
-  // Storefront reads live in the cached catalog (tagged "catalog"); mark it
-  // stale so the new exchange rate / shipping fee / WhatsApp number propagate.
-  revalidateTag(CATALOG_CACHE_TAG, "max");
+  // Storefront reads live in the cached catalog (tagged "catalog"). Expire it
+  // immediately with `updateTag` (no stale-while-revalidate) so payment method
+  // and shipping changes appear on the very next page view.
+  updateTag(CATALOG_CACHE_TAG);
+  revalidatePath("/checkout");
   revalidatePath("/admin/settings");
   revalidatePath("/admin");
 
