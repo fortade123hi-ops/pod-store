@@ -548,6 +548,13 @@ export function StudioWorkspace({
     });
   }
 
+  function handleRotationChange(rotation: number) {
+    updateSelectedLayer((layer) => ({
+      ...layer,
+      rotation: normalizeRotation(rotation),
+    }));
+  }
+
   function handleDuplicateSelected() {
     if (!selectedLayer) return;
     if (layers.length >= MAX_LAYERS_PER_SIDE) {
@@ -900,9 +907,10 @@ export function StudioWorkspace({
           <p className="mt-3 text-xs leading-6 text-muted-foreground">
             الصيغ المقبولة للصور: PNG وJPG حتى 25 ميغابايت للصورة. اسحب العنصر
             داخل المعاينة لتحريكه، واسحب المقابض لتغيير حجمه أو تدويره — تعمل
-            اللمس أيضاً. اضغط على أي عنصر لتحديده وتعديل خصائصه. زر «تنزيل
-            معاينة» يحفظ صورة PNG منخفضة الدقة بعلامة مائية «ستايلك — معاينة»
-            لمشاركتها مع أصدقائك.
+            اللمس أيضاً. اضغط على أي عنصر لتحديده وتعديل خصائصه؛ وتظهر لك في
+            لوحة «العنصر المحدد» أبعاد الصورة الأصلية وحجمها على القطعة
+            بالسنتيمتر وزاوية دورانها بالدرجات. زر «تنزيل معاينة» يحفظ صورة PNG
+            منخفضة الدقة بعلامة مائية «ستايلك — معاينة» لمشاركتها مع أصدقائك.
           </p>
         </div>
 
@@ -1082,12 +1090,14 @@ export function StudioWorkspace({
         {selectedLayer && (
           <LayerInspector
             layer={selectedLayer}
+            area={area}
             canMoveForward={
               selectedIndex >= 0 && selectedIndex < layers.length - 1
             }
             canMoveBackward={selectedIndex > 0}
             onTextChange={handleTextChange}
             onTextStyleChange={handleTextStyleChange}
+            onRotationChange={handleRotationChange}
             onDuplicate={handleDuplicateSelected}
             onDelete={handleDeleteSelected}
             onMove={handleMoveSelected}
