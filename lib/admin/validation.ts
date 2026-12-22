@@ -253,6 +253,44 @@ export const productImageUploadSchema = productImageFormSchema.omit({
 export type ProductImageUploadData = z.infer<typeof productImageUploadSchema>;
 
 /* ------------------------------------------------------------------ */
+/* Studio patterns                                                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Limits for the public `studio-patterns` Storage bucket. Only PNG/JPEG are
+ * accepted because Studio image layers and `design-assets` support those two
+ * formats. Capped at 4 MB because uploads travel through a Server Action.
+ */
+export const STUDIO_PATTERN_UPLOAD = {
+  bucket: "studio-patterns",
+  maxBytes: 4 * 1024 * 1024, // 4 MB
+  acceptedTypes: ["image/png", "image/jpeg"],
+  accept: "image/png,image/jpeg,.png,.jpg,.jpeg",
+} as const;
+
+export const studioPatternFormSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "يرجى إدخال اسم النقش (حرفان على الأقل).")
+    .max(80, "اسم النقش أطول من المسموح (80 حرفاً كحد أقصى)."),
+  sort_order: z
+    .string()
+    .trim()
+    .refine((value) => {
+      if (value === "") return true;
+      const parsed = parseInteger(value, { min: 0, max: 9999 });
+      return parsed !== null;
+    }, "ترتيب العرض يجب أن يكون رقماً صحيحاً بين 0 و9999.")
+    .transform((value) =>
+      value === "" ? 0 : (parseInteger(value, { min: 0, max: 9999 }) as number),
+    ),
+  is_active: z.boolean(),
+});
+
+export type StudioPatternFormData = z.infer<typeof studioPatternFormSchema>;
+
+/* ------------------------------------------------------------------ */
 /* Variants matrix (parsed manually per size in the action)            */
 /* ------------------------------------------------------------------ */
 
