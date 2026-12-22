@@ -814,6 +814,36 @@ export type Database = {
           updated_at?: string;
         }
       >;
+
+      studio_patterns: TableDef<
+        {
+          id: string;
+          name: string;
+          storage_path: string;
+          sort_order: number;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          id?: string;
+          name: string;
+          storage_path: string;
+          sort_order?: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        },
+        {
+          id?: string;
+          name?: string;
+          storage_path?: string;
+          sort_order?: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        }
+      >;
     };
 
     Views: { [_ in never]: never };
