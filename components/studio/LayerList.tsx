@@ -11,6 +11,7 @@ type LayerListProps = {
   side: StudioSide;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  className?: string;
 };
 
 /**
@@ -22,13 +23,17 @@ export function LayerList({
   side,
   selectedId,
   onSelect,
+  className,
 }: LayerListProps) {
   const ordered = layers.slice().reverse();
 
   return (
     <section
       aria-label={`عناصر الوجه ${SIDE_ADJECTIVES[side]}`}
-      className="rounded-3xl border border-border bg-card p-4 shadow-soft sm:p-5"
+      className={cn(
+        "rounded-3xl border border-border bg-card p-4 shadow-soft sm:p-5",
+        className,
+      )}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-sm font-extrabold">
