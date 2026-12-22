@@ -59,6 +59,32 @@ export function computePlacedSizeCm(
   };
 }
 
+/** Convert a physical width in centimetres to stage units for the area. */
+export function stageWidthFromCm(widthCm: number, area: PrintArea): number {
+  if (
+    !Number.isFinite(widthCm) ||
+    widthCm <= 0 ||
+    area.width <= 0 ||
+    area.widthIn <= 0
+  ) {
+    return 0;
+  }
+  return (widthCm / 2.54 / area.widthIn) * area.width;
+}
+
+/** Convert a physical height in centimetres to stage units for the area. */
+export function stageHeightFromCm(heightCm: number, area: PrintArea): number {
+  if (
+    !Number.isFinite(heightCm) ||
+    heightCm <= 0 ||
+    area.height <= 0 ||
+    area.heightIn <= 0
+  ) {
+    return 0;
+  }
+  return (heightCm / 2.54 / area.heightIn) * area.height;
+}
+
 /** Classify a DPI value into the DB enum (`ok` ≥ 150 DPI, otherwise `low`). */
 export function qualityFromDpi(dpi: number): DesignQuality {
   if (!Number.isFinite(dpi) || dpi <= 0) return "unknown";
