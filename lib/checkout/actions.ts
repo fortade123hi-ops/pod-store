@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import { CATALOG_CACHE_TAG, getCatalog } from "@/lib/catalog/queries";
 import { describePlaceOrderError } from "@/lib/checkout/errors";
 import { getCheckoutProvider } from "@/lib/checkout/providers";
@@ -108,9 +108,9 @@ export async function placeOrderAction(
     };
   }
 
-  // Stock was decremented: mark the cached catalog stale so product pages
-  // refresh in the background (stale-while-revalidate).
-  revalidateTag(CATALOG_CACHE_TAG, "max");
+  // Stock was decremented: expire the cached catalog immediately so product
+  // pages and checkout show fresh stock on the next page view.
+  updateTag(CATALOG_CACHE_TAG);
 
   // Best-effort instant Telegram alert after the response is sent; never
   // throws or blocks checkout.
