@@ -76,7 +76,7 @@ function revalidateReviewViews(): void {
   revalidatePath("/");
   revalidatePath("/admin");
   revalidatePath("/admin/reviews");
-  revalidatePath("/product/[slug]", "page");
+  revalidatePath("/(storefront)/product/[slug]", "page");
 }
 
 async function moderateReview(
