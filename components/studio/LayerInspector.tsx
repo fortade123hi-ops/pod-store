@@ -9,6 +9,7 @@ import {
   Check,
   Copy,
   Image as ImageIcon,
+  RotateCcw,
   SendToBack,
   Trash2,
   TriangleAlert,
@@ -24,7 +25,11 @@ import {
   TEXT_COLOR_SWATCHES,
 } from "@/lib/studio/constants";
 import { formatFileSize } from "@/lib/studio/format";
-import { describeDpi } from "@/lib/studio/quality";
+import {
+  computePlacedSizeCm,
+  describeDpi,
+  type PrintArea,
+} from "@/lib/studio/quality";
 import type {
   ImageLayer,
   StudioFontId,
@@ -40,10 +45,12 @@ export type TextStylePatch = Partial<
 
 type LayerInspectorProps = {
   layer: StudioLayer | null;
+  area: PrintArea;
   canMoveForward: boolean;
   canMoveBackward: boolean;
   onTextChange: (text: string) => void;
   onTextStyleChange: (patch: TextStylePatch) => void;
+  onRotationChange: (rotation: number) => void;
   onDuplicate: () => void;
   onDelete: () => void;
   onMove: (direction: "forward" | "backward") => void;
@@ -62,19 +69,60 @@ const ALIGN_OPTIONS: readonly {
   { value: "left", label: "محاذاة لليسار", icon: AlignLeft },
 ];
 
-function ImageDetails({ layer }: { layer: ImageLayer }) {
+function ImageDetails({
+  layer,
+  area,
+}: {
+  layer: ImageLayer;
+  area: PrintArea;
+}) {
+  const placed = computePlacedSizeCm(layer.width, layer.height, area);
+  const formatCm = (value: number) =>
+    value > 0 ? `≈ ${value.toFixed(1)}` : "—";
+
   return (
     <div className="space-y-3">
       <div className="rounded-2xl border border-border bg-muted/50 p-3">
         <p className="break-words text-sm font-bold">{layer.originalFilename}</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          الأبعاد الأصلية:{" "}
-          <span dir="ltr" className="font-semibold text-foreground">
-            {layer.naturalWidth} × {layer.naturalHeight}
-          </span>{" "}
-          بكسل · {formatFileSize(layer.fileSizeBytes)}
+          {formatFileSize(layer.fileSizeBytes)}
         </p>
       </div>
+
+      <dl className="grid grid-cols-2 gap-2">
+        <div className="rounded-2xl border border-border bg-background px-3 py-2.5">
+          <dt className="text-[11px] font-semibold text-muted-foreground">
+            العرض الأصلي
+          </dt>
+          <dd className="mt-0.5 text-xs font-extrabold tabular-nums text-foreground">
+            <span dir="ltr">{layer.naturalWidth}</span> بكسل
+          </dd>
+        </div>
+        <div className="rounded-2xl border border-border bg-background px-3 py-2.5">
+          <dt className="text-[11px] font-semibold text-muted-foreground">
+            الارتفاع الأصلي
+          </dt>
+          <dd className="mt-0.5 text-xs font-extrabold tabular-nums text-foreground">
+            <span dir="ltr">{layer.naturalHeight}</span> بكسل
+          </dd>
+        </div>
+        <div className="rounded-2xl border border-border bg-background px-3 py-2.5">
+          <dt className="text-[11px] font-semibold text-muted-foreground">
+            العرض على القطعة
+          </dt>
+          <dd className="mt-0.5 text-xs font-extrabold tabular-nums text-foreground">
+            <span dir="ltr">{formatCm(placed.widthCm)}</span> سم
+          </dd>
+        </div>
+        <div className="rounded-2xl border border-border bg-background px-3 py-2.5">
+          <dt className="text-[11px] font-semibold text-muted-foreground">
+            الارتفاع على القطعة
+          </dt>
+          <dd className="mt-0.5 text-xs font-extrabold tabular-nums text-foreground">
+            <span dir="ltr">{formatCm(placed.heightCm)}</span> سم
+          </dd>
+        </div>
+      </dl>
 
       <p
         className={cn(
@@ -100,6 +148,61 @@ function ImageDetails({ layer }: { layer: ImageLayer }) {
           دون مشكلة — التنبيه لا يمنع الطلب.
         </p>
       )}
+    </div>
+  );
+}
+
+function RotationControl({
+  rotation,
+  onRotationChange,
+}: {
+  rotation: number;
+  onRotationChange: (rotation: number) => void;
+}) {
+  const rounded = Math.round(rotation);
+
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <label htmlFor="studio-layer-rotation" className="text-xs font-bold">
+          زاوية الدوران
+        </label>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onRotationChange(0)}
+            disabled={Math.abs(rotation) < 0.01}
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+          >
+            <RotateCcw className="size-3" aria-hidden="true" />
+            تصفير
+          </button>
+          <span
+            dir="ltr"
+            aria-live="polite"
+            className="min-w-14 rounded-full bg-muted px-2.5 py-0.5 text-center text-[11px] font-extrabold tabular-nums text-foreground"
+          >
+            {rounded}°
+          </span>
+        </div>
+      </div>
+      <input
+        id="studio-layer-rotation"
+        type="range"
+        min={-180}
+        max={180}
+        step={1}
+        value={rounded}
+        aria-valuetext={`${rounded} درجة`}
+        onChange={(event) => onRotationChange(Number(event.target.value))}
+        className="h-2 w-full cursor-pointer accent-brand"
+      />
+      <p className="mt-1.5 text-[11px] leading-5 text-muted-foreground">
+        يمكنك أيضاً تدوير العنصر بسحب المقبض الدائري في المعاينة. استخدم أسهم
+        لوحة المفاتيح للتدوير بدرجة واحدة، أو زر «تصفير» لإعادة العنصر لوضعه
+        الأصلي. القيم من <span dir="ltr">-180°</span> إلى{" "}
+        <span dir="ltr">180°</span>.
+      </p>
     </div>
   );
 }
@@ -305,10 +408,12 @@ function TextControls({
  */
 export function LayerInspector({
   layer,
+  area,
   canMoveForward,
   canMoveBackward,
   onTextChange,
   onTextStyleChange,
+  onRotationChange,
   onDuplicate,
   onDelete,
   onMove,
@@ -335,7 +440,7 @@ export function LayerInspector({
       </div>
 
       {layer.type === "image" ? (
-        <ImageDetails layer={layer} />
+        <ImageDetails layer={layer} area={area} />
       ) : (
         <TextControls
           layer={layer}
@@ -343,6 +448,13 @@ export function LayerInspector({
           onTextStyleChange={onTextStyleChange}
         />
       )}
+
+      <div className="mt-4 border-t border-border pt-4">
+        <RotationControl
+          rotation={layer.rotation}
+          onRotationChange={onRotationChange}
+        />
+      </div>
 
       <div className="mt-5 grid grid-cols-2 gap-2">
         <button
