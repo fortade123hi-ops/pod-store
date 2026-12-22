@@ -89,3 +89,10 @@ export type PreviewRender = {
   height: number;
   sizeBytes: number;
 };
+
+/** Ready-made pattern image offered to Studio visitors (admin-managed). */
+export type StudioPattern = {
+  id: string;
+  name: string;
+  url: string;
+};
