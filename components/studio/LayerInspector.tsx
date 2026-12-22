@@ -589,7 +589,7 @@ export function LayerInspector({
   return (
     <section
       aria-label="خصائص العنصر المحدد"
-      className="rounded-3xl border border-border bg-card p-4 pb-20 shadow-soft sm:p-5 sm:pb-20 lg:pb-5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:max-h-[46svh] max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-b-none max-lg:rounded-t-3xl max-lg:border-x-0 max-lg:border-b-0 max-lg:shadow-[0_-18px_40px_-20px_rgb(0_0_0/0.35)]"
+      className="rounded-3xl border border-border bg-card p-4 pb-20 shadow-soft sm:p-5 sm:pb-20 lg:pb-5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[60] max-lg:max-h-[46svh] max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-b-none max-lg:rounded-t-3xl max-lg:border-x-0 max-lg:border-b-0 max-lg:shadow-[0_-18px_40px_-20px_rgb(0_0_0/0.35)]"
     >
       <div
         aria-hidden="true"
