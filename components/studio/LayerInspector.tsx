@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   AlignCenter,
   AlignLeft,
@@ -14,6 +15,7 @@ import {
   Trash2,
   TriangleAlert,
   Type,
+  X,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { contrastColor } from "@/lib/color";
@@ -28,6 +30,8 @@ import { formatFileSize } from "@/lib/studio/format";
 import {
   computePlacedSizeCm,
   describeDpi,
+  stageHeightFromCm,
+  stageWidthFromCm,
   type PrintArea,
 } from "@/lib/studio/quality";
 import type {
@@ -50,10 +54,13 @@ type LayerInspectorProps = {
   canMoveBackward: boolean;
   onTextChange: (text: string) => void;
   onTextStyleChange: (patch: TextStylePatch) => void;
+  onImageSizeChange: (width: number, height: number) => void;
   onRotationChange: (rotation: number) => void;
   onDuplicate: () => void;
   onDelete: () => void;
   onMove: (direction: "forward" | "backward") => void;
+  /** Mobile-only dismiss handler for the fixed properties sheet. */
+  onClose?: () => void;
 };
 
 const inputClass =
@@ -69,16 +76,153 @@ const ALIGN_OPTIONS: readonly {
   { value: "left", label: "محاذاة لليسار", icon: AlignLeft },
 ];
 
+function clampValue(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function DimensionField({
+  id,
+  label,
+  valueCm,
+  minCm,
+  maxCm,
+  onCommit,
+}: {
+  id: string;
+  label: string;
+  valueCm: number;
+  minCm: number;
+  maxCm: number;
+  onCommit: (valueCm: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const display = valueCm > 0 ? valueCm.toFixed(1) : "";
+  const shown = draft ?? display;
+
+  function commit(raw: string) {
+    const parsed = Number(raw.replace(",", ".").trim());
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setDraft(null);
+      return;
+    }
+    onCommit(clampValue(parsed, minCm, maxCm));
+    setDraft(null);
+  }
+
+  return (
+    <div className="min-w-0">
+      <label
+        htmlFor={id}
+        className="mb-1.5 block text-[11px] font-semibold text-muted-foreground"
+      >
+        {label}
+      </label>
+      <div dir="ltr" className="relative">
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          value={shown}
+          onChange={(event) => {
+            const raw = event.target.value;
+            setDraft(raw);
+            const parsed = Number(raw.replace(",", ".").trim());
+            if (raw.trim() !== "" && Number.isFinite(parsed) && parsed > 0) {
+              onCommit(clampValue(parsed, minCm, maxCm));
+            }
+          }}
+          onBlur={(event) => commit(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commit(event.currentTarget.value);
+              event.currentTarget.blur();
+            } else if (event.key === "Escape") {
+              setDraft(null);
+              event.currentTarget.blur();
+            }
+          }}
+          className="h-11 w-full rounded-2xl border border-border bg-background ps-3 pe-9 text-sm font-extrabold tabular-nums text-foreground shadow-sm transition-colors focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        />
+        <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-[11px] font-semibold text-muted-foreground">
+          سم
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function ImageDetails({
   layer,
   area,
+  onImageSizeChange,
 }: {
   layer: ImageLayer;
   area: PrintArea;
+  onImageSizeChange: (width: number, height: number) => void;
 }) {
   const placed = computePlacedSizeCm(layer.width, layer.height, area);
-  const formatCm = (value: number) =>
-    value > 0 ? `≈ ${value.toFixed(1)}` : "—";
+  const aspect =
+    layer.naturalWidth > 0 && layer.naturalHeight > 0
+      ? layer.naturalWidth / layer.naturalHeight
+      : layer.height > 0
+        ? layer.width / layer.height
+        : 1;
+  const safeAspect = aspect > 0 ? aspect : 1;
+  const minStage = 8;
+  const maxWidthStage = Math.min(area.width, area.height * safeAspect);
+  const minWidthStage = Math.min(
+    maxWidthStage,
+    Math.max(minStage, minStage * safeAspect),
+  );
+  const maxHeightStage = Math.min(area.height, area.width / safeAspect);
+  const minHeightStage = Math.min(
+    maxHeightStage,
+    Math.max(minStage, minStage / safeAspect),
+  );
+  const minWidthCm = computePlacedSizeCm(
+    minWidthStage,
+    minWidthStage / safeAspect,
+    area,
+  ).widthCm;
+  const maxWidthCm = computePlacedSizeCm(
+    maxWidthStage,
+    maxWidthStage / safeAspect,
+    area,
+  ).widthCm;
+  const minHeightCm = computePlacedSizeCm(
+    minHeightStage * safeAspect,
+    minHeightStage,
+    area,
+  ).heightCm;
+  const maxHeightCm = computePlacedSizeCm(
+    maxHeightStage * safeAspect,
+    maxHeightStage,
+    area,
+  ).heightCm;
+  const printableMaxWidthCm = area.widthIn * 2.54;
+  const printableMaxHeightCm = area.heightIn * 2.54;
+
+  function handleWidthCm(widthCm: number) {
+    const clampedCm = clampValue(widthCm, minWidthCm, maxWidthCm);
+    const width = clampValue(
+      stageWidthFromCm(clampedCm, area),
+      minWidthStage,
+      maxWidthStage,
+    );
+    onImageSizeChange(width, width / safeAspect);
+  }
+
+  function handleHeightCm(heightCm: number) {
+    const clampedCm = clampValue(heightCm, minHeightCm, maxHeightCm);
+    const height = clampValue(
+      stageHeightFromCm(clampedCm, area),
+      minHeightStage,
+      maxHeightStage,
+    );
+    onImageSizeChange(height * safeAspect, height);
+  }
 
   return (
     <div className="space-y-3">
@@ -106,23 +250,42 @@ function ImageDetails({
             <span dir="ltr">{layer.naturalHeight}</span> بكسل
           </dd>
         </div>
-        <div className="rounded-2xl border border-border bg-background px-3 py-2.5">
-          <dt className="text-[11px] font-semibold text-muted-foreground">
-            العرض على القطعة
-          </dt>
-          <dd className="mt-0.5 text-xs font-extrabold tabular-nums text-foreground">
-            <span dir="ltr">{formatCm(placed.widthCm)}</span> سم
-          </dd>
-        </div>
-        <div className="rounded-2xl border border-border bg-background px-3 py-2.5">
-          <dt className="text-[11px] font-semibold text-muted-foreground">
-            الارتفاع على القطعة
-          </dt>
-          <dd className="mt-0.5 text-xs font-extrabold tabular-nums text-foreground">
-            <span dir="ltr">{formatCm(placed.heightCm)}</span> سم
-          </dd>
-        </div>
       </dl>
+
+      <div className="rounded-2xl border border-border bg-muted/30 p-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+          <p className="text-xs font-bold">الحجم على القطعة</p>
+          <span className="text-[10px] font-semibold text-muted-foreground">
+            نسبة الصورة محفوظة تلقائياً
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <DimensionField
+            id="studio-layer-width"
+            label="العرض على القطعة"
+            valueCm={placed.widthCm}
+            minCm={minWidthCm}
+            maxCm={maxWidthCm}
+            onCommit={handleWidthCm}
+          />
+          <DimensionField
+            id="studio-layer-height"
+            label="الارتفاع على القطعة"
+            valueCm={placed.heightCm}
+            minCm={minHeightCm}
+            maxCm={maxHeightCm}
+            onCommit={handleHeightCm}
+          />
+        </div>
+        <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
+          عدّل العرض أو الارتفاع بالسنتيمتر وسيتغير الحجم على المعاينة فوراً.
+          أقصى مساحة طباعة:{" "}
+          <span dir="ltr" className="font-semibold tabular-nums">
+            {printableMaxWidthCm.toFixed(1)} × {printableMaxHeightCm.toFixed(1)}
+          </span>{" "}
+          سم.
+        </p>
+      </div>
 
       <p
         className={cn(
@@ -403,8 +566,9 @@ function TextControls({
 }
 
 /**
- * Sidebar card showing editable properties + ordering/removal actions for the
- * currently selected layer (or the empty-selection hint).
+ * Properties + ordering/removal actions for the selected layer. On desktop it
+ * sits next to the preview; on smaller screens it becomes a compact bottom
+ * sheet so the design stays visible while editing.
  */
 export function LayerInspector({
   layer,
@@ -413,18 +577,24 @@ export function LayerInspector({
   canMoveBackward,
   onTextChange,
   onTextStyleChange,
+  onImageSizeChange,
   onRotationChange,
   onDuplicate,
   onDelete,
   onMove,
+  onClose,
 }: LayerInspectorProps) {
   if (!layer) return null;
 
   return (
     <section
       aria-label="خصائص العنصر المحدد"
-      className="rounded-3xl border border-border bg-card p-4 shadow-soft sm:p-5"
+      className="rounded-3xl border border-border bg-card p-4 pb-20 shadow-soft sm:p-5 sm:pb-20 lg:pb-5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-30 max-lg:max-h-[46svh] max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-b-none max-lg:rounded-t-3xl max-lg:border-x-0 max-lg:border-b-0 max-lg:shadow-[0_-18px_40px_-20px_rgb(0_0_0/0.35)]"
     >
+      <div
+        aria-hidden="true"
+        className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-border lg:hidden"
+      />
       <div className="mb-4 flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-extrabold">
           {layer.type === "image" ? (
@@ -434,15 +604,34 @@ export function LayerInspector({
           )}
           العنصر المحدد
         </h2>
-        <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
-          {layer.type === "image" ? "صورة" : "نص"}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
+            {layer.type === "image" ? "صورة" : "نص"}
+          </span>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="إغلاق خصائص العنصر"
+              title="إغلاق"
+              className="grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:hidden"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
 
       {layer.type === "image" ? (
-        <ImageDetails layer={layer} area={area} />
+        <ImageDetails
+          key={layer.id}
+          layer={layer}
+          area={area}
+          onImageSizeChange={onImageSizeChange}
+        />
       ) : (
         <TextControls
+          key={layer.id}
           layer={layer}
           onTextChange={onTextChange}
           onTextStyleChange={onTextStyleChange}
