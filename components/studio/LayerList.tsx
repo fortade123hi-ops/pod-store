@@ -80,10 +80,32 @@ export function LayerList({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold">{label}</span>
-                    <span className="block text-[11px] text-muted-foreground">
-                      {layer.type === "image"
-                        ? describeDpi(layer.dpi, layer.quality)
-                        : `نص · حجم ${layer.fontSize}`}
+                    <span className="block text-[11px] leading-5 text-muted-foreground">
+                      {layer.type === "image" ? (
+                        <>
+                          <span
+                            dir="ltr"
+                            className="font-semibold tabular-nums text-foreground"
+                          >
+                            {layer.naturalWidth}×{layer.naturalHeight}
+                          </span>{" "}
+                          بكسل · {describeDpi(layer.dpi, layer.quality)}
+                        </>
+                      ) : (
+                        <>نص · حجم {layer.fontSize}</>
+                      )}
+                      {Math.abs(layer.rotation) >= 0.5 && (
+                        <>
+                          {" "}
+                          · دوران{" "}
+                          <span
+                            dir="ltr"
+                            className="font-semibold tabular-nums text-foreground"
+                          >
+                            {Math.round(layer.rotation)}°
+                          </span>
+                        </>
+                      )}
                     </span>
                   </span>
                   {selected && (
