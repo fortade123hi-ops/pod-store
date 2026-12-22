@@ -11,6 +11,7 @@ import { getCatalog } from "@/lib/catalog/queries";
 import { displaySypRate } from "@/lib/catalog/selectors";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/constants";
 import { getDesignableProducts } from "@/lib/studio/selectors";
+import { getActiveStudioPatterns } from "@/lib/studio/patterns";
 
 export const metadata: Metadata = {
   title: "استوديو التصميم",
@@ -33,7 +34,10 @@ export const metadata: Metadata = {
  * customised right now are handed to the client workspace.
  */
 async function StudioContents() {
-  const result = await getCatalog();
+  const [result, patterns] = await Promise.all([
+    getCatalog(),
+    getActiveStudioPatterns(),
+  ]);
 
   if (!result.ok) {
     return (
@@ -72,6 +76,7 @@ async function StudioContents() {
       <StudioLoader
         products={products}
         sypRate={displaySypRate(result.data.settings)}
+        patterns={patterns}
       />
     </div>
   );
@@ -86,9 +91,10 @@ export default function StudioPage() {
           استوديو التصميم
         </h1>
         <p className="mt-3 leading-8 text-muted-foreground">
-          اختر القطعة واللون والمقاس، ثم ارفع صورتك أو أضف نصوصك واسحبها وعدّل
-          حجمها ودوّرها على معاينة حية للوجه الأمامي والخلفي. نتحقق من دقة
-          الطباعة تلقائياً وننبهك إن كانت الصورة أصغر من أن تظهر بحدة كافية.
+          اختر القطعة واللون والمقاس، ثم ارفع صورتك أو أضف نصوصك أو اختر نقشة
+          جاهزة من الموقع، واسحبها وعدّل حجمها ودوّرها على معاينة حية للوجه
+          الأمامي والخلفي. نتحقق من دقة الطباعة تلقائياً وننبهك إن كانت الصورة
+          أصغر من أن تظهر بحدة كافية.
         </p>
       </header>
 
