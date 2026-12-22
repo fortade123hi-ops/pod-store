@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { ADMIN_SESSION_EXPIRED_MESSAGE, getAdminUser } from "@/lib/admin/auth";
@@ -150,14 +150,17 @@ const IMAGE_INVALID_MESSAGE =
 const IMAGE_UPLOAD_FAILED_MESSAGE =
   "تعذّر رفع الصورة إلى التخزين. يرجى المحاولة مرة أخرى.";
 
-/** Mark the cached catalog stale and refresh every affected admin page. */
+/** Expire the cached catalog and refresh every affected page immediately. */
 function revalidateCatalog(productId?: string): void {
-  revalidateTag(CATALOG_CACHE_TAG, "max");
+  // `updateTag` expires the tag immediately (no stale-while-revalidate), so
+  // storefront changes show up on the very next page view.
+  updateTag(CATALOG_CACHE_TAG);
   revalidatePath("/admin");
   revalidatePath("/admin/products");
   if (productId) revalidatePath(`/admin/products/${productId}`);
+  revalidatePath("/");
   revalidatePath("/shop");
-  revalidatePath("/product/[slug]", "page");
+  revalidatePath("/(storefront)/product/[slug]", "page");
 }
 
 type AdminSupabase = ReturnType<typeof createAdminClient>;
