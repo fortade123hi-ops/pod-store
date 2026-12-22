@@ -250,6 +250,7 @@ export function StudioWorkspace({
   // they are deliberately kept alive until unmount (duplicated layers may
   // share one URL).
   const objectUrlsRef = useRef<Set<string>>(new Set());
+  const stageWrapRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const urls = objectUrlsRef.current;
     return () => {
@@ -257,6 +258,19 @@ export function StudioWorkspace({
       urls.clear();
     };
   }, []);
+
+  // On phones/tablets the inspector opens as a bottom sheet. Bring the stage
+  // just below the sticky header so the whole preview stays visible above the
+  // sheet while resizing or editing, without manual scrolling.
+  useEffect(() => {
+    if (!selectedId) return;
+    if (!window.matchMedia("(max-width: 1023px)").matches) return;
+    const stage = stageWrapRef.current;
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    if (rect.top >= 60 && rect.top <= 96) return;
+    stage.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [selectedId]);
 
   function handleUndo() {
     if (isSubmitting || !canUndo) return;
@@ -548,6 +562,41 @@ export function StudioWorkspace({
     });
   }
 
+  function handleImageSizeChange(width: number, height: number) {
+    updateSelectedLayer((layer) => {
+      if (layer.type !== "image") return layer;
+      // Skip duplicate commits (e.g. live input followed by blur) so undo
+      // history only records real size changes.
+      const roundedWidth = Math.round(width * 100) / 100;
+      const roundedHeight = Math.round(height * 100) / 100;
+      if (
+        Math.abs(layer.width - roundedWidth) < 0.005 &&
+        Math.abs(layer.height - roundedHeight) < 0.005
+      ) {
+        return layer;
+      }
+      // Keep the image's visual centre stable while resizing and keep the new
+      // bounds inside the printable area so it doesn't drift off the garment.
+      const centerX = layer.x + layer.width / 2;
+      const centerY = layer.y + layer.height / 2;
+      const x = clamp(
+        centerX - width / 2,
+        area.x,
+        area.x + area.width - width,
+      );
+      const y = clamp(
+        centerY - height / 2,
+        area.y,
+        area.y + area.height - height,
+      );
+      return withImageGeometry(
+        layer,
+        { x, y, width, height, rotation: layer.rotation },
+        area,
+      );
+    });
+  }
+
   function handleRotationChange(rotation: number) {
     updateSelectedLayer((layer) => ({
       ...layer,
@@ -724,12 +773,12 @@ export function StudioWorkspace({
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
-      <section
-        aria-label="لوحة التصميم والمعاينة"
-        className="min-w-0 space-y-4"
-      >
-        <div className="rounded-3xl border border-border bg-card p-3 shadow-soft sm:p-5">
+    <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start">
+      <div className="contents lg:block lg:min-w-0 lg:space-y-4">
+        <section
+          aria-label="لوحة التصميم والمعاينة"
+          className="order-1 min-w-0 rounded-3xl border border-border bg-card p-3 shadow-soft sm:p-5"
+        >
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div
               role="group"
@@ -834,17 +883,27 @@ export function StudioWorkspace({
             </div>
           </div>
 
-          <StudioCanvasHost
-            garmentType={product.garmentType}
-            colorHex={garmentHex}
-            side={side}
-            layers={layers}
-            selectedId={selectedLayer ? selectedId : null}
-            showGuides={showGuides}
-            onSelect={handleSelect}
-            onLayerDragEnd={handleLayerDragEnd}
-            onLayerTransformEnd={handleLayerTransformEnd}
-          />
+          <div
+            ref={stageWrapRef}
+            className={cn(
+              "mx-auto w-full scroll-mt-[4.5rem]",
+              selectedLayer
+                ? "max-lg:max-w-[min(100%,calc((54svh_-_4.5rem)*0.8333))] lg:max-w-[min(100%,calc(83.33svh_-_15rem))]"
+                : "md:max-w-[min(100%,calc(83.33svh_-_15rem))]",
+            )}
+          >
+            <StudioCanvasHost
+              garmentType={product.garmentType}
+              colorHex={garmentHex}
+              side={side}
+              layers={layers}
+              selectedId={selectedLayer ? selectedId : null}
+              showGuides={showGuides}
+              onSelect={handleSelect}
+              onLayerDragEnd={handleLayerDragEnd}
+              onLayerTransformEnd={handleLayerTransformEnd}
+            />
+          </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <label
@@ -907,17 +966,17 @@ export function StudioWorkspace({
           <p className="mt-3 text-xs leading-6 text-muted-foreground">
             الصيغ المقبولة للصور: PNG وJPG حتى 25 ميغابايت للصورة. اسحب العنصر
             داخل المعاينة لتحريكه، واسحب المقابض لتغيير حجمه أو تدويره — تعمل
-            اللمس أيضاً. اضغط على أي عنصر لتحديده وتعديل خصائصه؛ وتظهر لك في
-            لوحة «العنصر المحدد» أبعاد الصورة الأصلية وحجمها على القطعة
-            بالسنتيمتر وزاوية دورانها بالدرجات. زر «تنزيل معاينة» يحفظ صورة PNG
-            منخفضة الدقة بعلامة مائية «ستايلك — معاينة» لمشاركتها مع أصدقائك.
+            اللمس أيضاً. اضغط على أي عنصر لتعديل عرضه وارتفاعه بالسنتيمتر
+            (مع الحفاظ على نسبة الصورة) وزاوية دورانه من لوحة «العنصر المحدد»
+            القريبة من المعاينة. زر «تنزيل معاينة» يحفظ صورة PNG منخفضة الدقة
+            بعلامة مائية «ستايلك — معاينة» لمشاركتها مع أصدقائك.
           </p>
-        </div>
+        </section>
 
         {uploadErrors.length > 0 && (
           <div
             role="alert"
-            className="rounded-3xl border border-danger/25 bg-danger/5 p-4"
+            className="order-3 rounded-3xl border border-danger/25 bg-danger/5 p-4"
           >
             <p className="flex items-center gap-2 text-sm font-bold text-danger">
               <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
@@ -935,7 +994,7 @@ export function StudioWorkspace({
           <div
             role="status"
             aria-live="polite"
-            className="rounded-3xl border border-warning/30 bg-warning/5 p-4"
+            className="order-3 rounded-3xl border border-warning/30 bg-warning/5 p-4"
           >
             <p className="flex items-center gap-2 text-sm font-bold text-warning">
               <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
@@ -951,12 +1010,34 @@ export function StudioWorkspace({
             </p>
           </div>
         )}
-      </section>
+      </div>
 
-      <aside aria-label="أدوات التصميم والطلب" className="min-w-0 space-y-4">
+      <aside
+        aria-label="أدوات التصميم والطلب"
+        className="contents lg:block lg:min-w-0 lg:space-y-4"
+      >
+        {selectedLayer && (
+          <LayerInspector
+            layer={selectedLayer}
+            area={area}
+            canMoveForward={
+              selectedIndex >= 0 && selectedIndex < layers.length - 1
+            }
+            canMoveBackward={selectedIndex > 0}
+            onTextChange={handleTextChange}
+            onTextStyleChange={handleTextStyleChange}
+            onImageSizeChange={handleImageSizeChange}
+            onRotationChange={handleRotationChange}
+            onDuplicate={handleDuplicateSelected}
+            onDelete={handleDeleteSelected}
+            onMove={handleMoveSelected}
+            onClose={() => handleSelect(null)}
+          />
+        )}
+
         <section
           aria-label="القطعة واللون والمقاس والطلب"
-          className="rounded-3xl border border-border bg-card p-4 shadow-soft sm:p-5"
+          className="order-4 rounded-3xl border border-border bg-card p-4 shadow-soft sm:p-5"
         >
           <GarmentPicker
             products={products}
@@ -1087,28 +1168,12 @@ export function StudioWorkspace({
           </div>
         </section>
 
-        {selectedLayer && (
-          <LayerInspector
-            layer={selectedLayer}
-            area={area}
-            canMoveForward={
-              selectedIndex >= 0 && selectedIndex < layers.length - 1
-            }
-            canMoveBackward={selectedIndex > 0}
-            onTextChange={handleTextChange}
-            onTextStyleChange={handleTextStyleChange}
-            onRotationChange={handleRotationChange}
-            onDuplicate={handleDuplicateSelected}
-            onDelete={handleDeleteSelected}
-            onMove={handleMoveSelected}
-          />
-        )}
-
         <LayerList
           layers={layers}
           side={side}
           selectedId={selectedLayer ? selectedId : null}
           onSelect={(id) => handleSelect(id)}
+          className="order-5"
         />
       </aside>
     </div>
