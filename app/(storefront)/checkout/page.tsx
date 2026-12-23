@@ -10,7 +10,7 @@ import { getEnabledProviders } from "@/lib/checkout/providers";
 export const metadata: Metadata = {
   title: "إتمام الطلب",
   description:
-    "أكمل بيانات التوصيل واختر طريقة الدفع المناسبة لتأكيد طلبك من ستايلك.",
+    "أكمل بيانات التوصيل داخل مدينة حلب واختر طريقة الدفع المناسبة لتأكيد طلبك من ستايلك.",
   robots: { index: false, follow: true },
 };
 
@@ -54,8 +54,8 @@ export default function CheckoutPage() {
           إتمام الطلب
         </h1>
         <p className="mt-3 leading-8 text-muted-foreground">
-          أدخل بيانات التوصيل، اختر طريقة الدفع، ثم أكّد طلبك. سنتصل بك
-          هاتفياً لتأكيد الطلب قبل بدء التجهيز.
+          أدخل بيانات التوصيل داخل مدينة حلب فقط، اختر طريقة الدفع، ثم أكّد
+          طلبك. سنتصل بك هاتفياً لتأكيد الطلب قبل بدء التجهيز.
         </p>
 
         <ol
