@@ -5,6 +5,19 @@ export const SITE_TAGLINE = "اطبع تصميمك. البسه بأسلوبك.";
 export const SITE_DESCRIPTION =
   "ستايلك: متجر طباعة عند الطلب — تيشيرتات وهوديات جاهزة، أو صمّم قطعتك الخاصة من الصفر. الدفع عند الاستلام.";
 
+/** Delivery is currently offered inside Aleppo city only. */
+export const ALEPPO_ONLY_DELIVERY_MESSAGE =
+  "التوصيل متاح حالياً داخل مدينة حلب فقط.";
+
+export function isAleppoCity(city: string): boolean {
+  const normalized = city.trim().toLowerCase();
+  return (
+    normalized.includes("حلب") ||
+    normalized.includes("aleppo") ||
+    normalized.includes("halab")
+  );
+}
+
 /** Canonical site origin (no trailing slash) for metadata, JSON-LD and sitemap. */
 export function getSiteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(
