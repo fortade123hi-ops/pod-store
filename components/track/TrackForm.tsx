@@ -92,7 +92,7 @@ function TrackResultCard({ order }: { order: TrackedOrder }) {
       ? "تم تسليم الطلب"
       : order.isAleppo
         ? "التوصيل المتوقع إلى حلب"
-        : "التوصيل المتوقع إلى المحافظات الأخرى";
+        : "التوصيل المتوقع";
 
   const deliveryBody = isCancelled
     ? "إذا كان لديك استفسار حول سبب الإلغاء أو ترغب بإنشاء طلب جديد، تواصل معنا وسنساعدك بكل سرور."
@@ -326,18 +326,17 @@ function TrackHelpCard() {
       <dl className="mt-5 grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-brand/20 bg-brand-soft/60 p-4">
           <dt className="flex items-center gap-2 text-sm font-extrabold">
-            <Truck className="size-4 text-brand" aria-hidden="true" />
-            التوصيل داخل حلب
+            <MapPin className="size-4 text-brand" aria-hidden="true" />
+            مدينة التوصيل
           </dt>
           <dd className="mt-1.5 text-sm leading-7 text-muted-foreground">
-            خلال <strong className="font-extrabold text-foreground">أسبوع (7 أيام)</strong>{" "}
-            من تأكيد الطلب.
+            مدينة حلب فقط.
           </dd>
         </div>
         <div className="rounded-2xl border border-border bg-muted/50 p-4">
           <dt className="flex items-center gap-2 text-sm font-extrabold">
-            <MapPin className="size-4 text-brand" aria-hidden="true" />
-            باقي المحافظات
+            <Truck className="size-4 text-brand" aria-hidden="true" />
+            مدة التوصيل
           </dt>
           <dd className="mt-1.5 text-sm leading-7 text-muted-foreground">
             خلال <strong className="font-extrabold text-foreground">أسبوع (7 أيام)</strong>{" "}
