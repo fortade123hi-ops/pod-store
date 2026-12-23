@@ -3,7 +3,7 @@
 export const SITE_NAME = "ستايلك";
 export const SITE_TAGLINE = "اطبع تصميمك. البسه بأسلوبك.";
 export const SITE_DESCRIPTION =
-  "ستايلك: متجر طباعة عند الطلب — تيشيرتات وهوديات جاهزة، أو صمّم قطعتك الخاصة من الصفر. الدفع عند الاستلام أو عبر شام كاش بعربون مقدّم.";
+  "ستايلك: متجر طباعة عند الطلب — تيشيرتات وهوديات جاهزة، أو صمّم قطعتك الخاصة من الصفر. الدفع عند الاستلام.";
 
 /** Canonical site origin (no trailing slash) for metadata, JSON-LD and sitemap. */
 export function getSiteUrl(): string {
