@@ -7,6 +7,7 @@ import { ProductView } from "@/components/product/ProductView";
 import { Container } from "@/components/ui/Container";
 import { getCatalog } from "@/lib/catalog/queries";
 import { displaySypRate, getCardImage } from "@/lib/catalog/selectors";
+import { isShamCashConfigured } from "@/lib/checkout/sham-cash";
 import { SITE_NAME } from "@/lib/constants";
 import { formatUSD } from "@/lib/format";
 import { getApprovedProductReviews } from "@/lib/reviews/queries";
@@ -51,9 +52,10 @@ export async function generateMetadata({
     result.data.products.find((item) => item.slug === slug) ?? null;
   if (!product) return notFoundMetadata;
 
+  const shamCashAvailable = isShamCashConfigured(result.data.settings);
   const description = product.description
     ? truncate(product.description)
-    : `اشترِ ${product.title} من ${SITE_NAME} بسعر ${formatUSD(product.basePriceCents)}. الدفع عند الاستلام أو شام كاش.`;
+    : `اشترِ ${product.title} من ${SITE_NAME} بسعر ${formatUSD(product.basePriceCents)}. الدفع عند الاستلام${shamCashAvailable ? " أو شام كاش" : ""}.`;
   const imageUrl = getCardImage(product)?.url ?? null;
   const fullTitle = `${product.title} | ${SITE_NAME}`;
   const canonicalPath = `/product/${product.slug}`;
@@ -108,6 +110,7 @@ async function ProductDetails({
       product={product}
       allProducts={products}
       sypRate={displaySypRate(settings)}
+      shamCashAvailable={isShamCashConfigured(settings)}
       reviews={reviews}
     />
   );
