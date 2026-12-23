@@ -12,59 +12,76 @@ import { ReviewCard } from "@/components/reviews/ReviewCard";
 import { ReviewForm } from "@/components/reviews/ReviewForm";
 import { buttonVariants } from "@/components/ui/button";
 import { Container } from "@/components/ui/Container";
+import { getCatalog } from "@/lib/catalog/queries";
+import { isShamCashConfigured } from "@/lib/checkout/sham-cash";
 import { getApprovedSiteReviews } from "@/lib/reviews/queries";
 
-const features = [
-  {
-    icon: Palette,
-    title: "استوديو تصميم مباشر",
-    description:
-      "ارفع صورتك، أضف نصوصك، وحرّك العناصر وكبّرها على معاينة حية للقطعة من الأمام والخلف.",
-  },
-  {
-    icon: BadgeCheck,
-    title: "جودة طباعة عالية",
-    description:
-      "نتحقق من دقة الصورة قبل الطباعة وننبهك إن كانت منخفضة، لنضمن نتيجة واضحة على القماش.",
-  },
-  {
-    icon: Banknote,
-    title: "طرق دفع مرنة",
-    description:
-      "ادفع نقداً عند الاستلام، أو عبر شام كاش بعربون مقدّم والباقي عند وصول طلبك.",
-  },
-  {
-    icon: Shirt,
-    title: "مقاسات وألوان متعددة",
-    description:
-      "تيشيرتات وهوديات بخامات مريحة، بمقاسات من S حتى XXL وعدة ألوان تناسب ذوقك.",
-  },
-];
+function buildFeatures(shamCashAvailable: boolean) {
+  return [
+    {
+      icon: Palette,
+      title: "استوديو تصميم مباشر",
+      description:
+        "ارفع صورتك، أضف نصوصك، وحرّك العناصر وكبّرها على معاينة حية للقطعة من الأمام والخلف.",
+    },
+    {
+      icon: BadgeCheck,
+      title: "جودة طباعة عالية",
+      description:
+        "نتحقق من دقة الصورة قبل الطباعة وننبهك إن كانت منخفضة، لنضمن نتيجة واضحة على القماش.",
+    },
+    {
+      icon: Banknote,
+      title: shamCashAvailable ? "طرق دفع مرنة" : "الدفع عند الاستلام",
+      description: shamCashAvailable
+        ? "ادفع نقداً عند الاستلام، أو عبر شام كاش بعربون مقدّم والباقي عند وصول طلبك."
+        : "ادفع نقداً لمندوب التوصيل عند استلام طلبك، دون أي دفع مسبق.",
+    },
+    {
+      icon: Shirt,
+      title: "مقاسات وألوان متعددة",
+      description:
+        "تيشيرتات وهوديات بخامات مريحة، بمقاسات من S حتى XXL وعدة ألوان تناسب ذوقك.",
+    },
+  ];
+}
 
-const steps = [
-  {
-    number: "1",
-    title: "اختر قطعتك",
-    description:
-      "تصفّح القطع الجاهزة، أو اختر قطعة فارغة وحدّد النوع واللون والمقاس.",
-  },
-  {
-    number: "2",
-    title: "صمّم كما تحب",
-    description:
-      "ارفع صورتك بصيغة PNG أو JPG، أضف نصوصك، ثم رتّب العناصر على الأمام أو الخلف.",
-  },
-  {
-    number: "3",
-    title: "اطلب واختر طريقة الدفع",
-    description:
-      "أضف تصميمك إلى السلة، أدخل بيانات التوصيل، وادفع نقداً عند الاستلام أو بعربون شام كاش.",
-  },
-];
+function buildSteps(shamCashAvailable: boolean) {
+  return [
+    {
+      number: "1",
+      title: "اختر قطعتك",
+      description:
+        "تصفّح القطع الجاهزة، أو اختر قطعة فارغة وحدّد النوع واللون والمقاس.",
+    },
+    {
+      number: "2",
+      title: "صمّم كما تحب",
+      description:
+        "ارفع صورتك بصيغة PNG أو JPG، أضف نصوصك، ثم رتّب العناصر على الأمام أو الخلف.",
+    },
+    {
+      number: "3",
+      title: shamCashAvailable
+        ? "اطلب واختر طريقة الدفع"
+        : "اطلب وادفع عند الاستلام",
+      description: shamCashAvailable
+        ? "أضف تصميمك إلى السلة، أدخل بيانات التوصيل، وادفع نقداً عند الاستلام أو بعربون شام كاش."
+        : "أضف تصميمك إلى السلة، أدخل بيانات التوصيل، وادفع نقداً عند الاستلام.",
+    },
+  ];
+}
 
 export default async function HomePage() {
-  const reviewsResult = await getApprovedSiteReviews();
+  const [reviewsResult, catalogResult] = await Promise.all([
+    getApprovedSiteReviews(),
+    getCatalog(),
+  ]);
   const reviews = reviewsResult.ok ? reviewsResult.data : [];
+  const shamCashAvailable =
+    catalogResult.ok && isShamCashConfigured(catalogResult.data.settings);
+  const features = buildFeatures(shamCashAvailable);
+  const steps = buildSteps(shamCashAvailable);
 
   return (
     <>
@@ -87,7 +104,9 @@ export default async function HomePage() {
             <p className="max-w-xl text-base leading-8 text-muted-foreground sm:text-lg">
               تيشيرتات وهوديات جاهزة للارتداء، أو ابدأ من قطعة فارغة وارفع صورتك
               وأضف نصك لتشاهد تصميمك على القطعة قبل الطلب. مقاسات من S حتى XXL،
-              والدفع عند الاستلام أو شام كاش بعربون مقدّم.
+              {shamCashAvailable
+                ? " والدفع عند الاستلام أو شام كاش بعربون مقدّم."
+                : " والدفع عند الاستلام."}
             </p>
             <div className="flex flex-col gap-3 sm:flex-row">
               <Link href="/studio" className={buttonVariants({ size: "lg" })}>
@@ -105,7 +124,9 @@ export default async function HomePage() {
             <ul className="flex flex-wrap gap-x-6 gap-y-2 pt-2 text-sm text-muted-foreground">
               <li className="inline-flex items-center gap-1.5">
                 <Banknote className="size-4 text-brand" aria-hidden="true" />
-                الدفع عند الاستلام أو شام كاش
+                {shamCashAvailable
+                  ? "الدفع عند الاستلام أو شام كاش"
+                  : "الدفع عند الاستلام"}
               </li>
               <li className="inline-flex items-center gap-1.5">
                 <BadgeCheck className="size-4 text-brand" aria-hidden="true" />
