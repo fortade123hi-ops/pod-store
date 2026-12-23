@@ -45,6 +45,8 @@ type ProductPurchaseProps = {
   product: CatalogProduct;
   /** Effective SYP-per-USD rate for display, or `null` to hide SYP. */
   sypRate: number | null;
+  /** Whether Sham Cash is enabled and fully configured for checkout. */
+  shamCashAvailable: boolean;
 };
 
 /** Colour-specific photo first (when present), then the shared product photos. */
@@ -79,7 +81,11 @@ function buildGalleryImages(
  * Client-side because the gallery preview follows the selected colour and
  * adding to the cart touches the localStorage cart store.
  */
-export function ProductPurchase({ product, sypRate }: ProductPurchaseProps) {
+export function ProductPurchase({
+  product,
+  sypRate,
+  shamCashAvailable,
+}: ProductPurchaseProps) {
   const isBlank = product.kind === "blank";
 
   const [colorId, setColorId] = useState<string | null>(
@@ -476,7 +482,9 @@ export function ProductPurchase({ product, sypRate }: ProductPurchaseProps) {
           ) : (
             <li className="inline-flex items-center gap-2">
               <Banknote className="size-4 shrink-0 text-brand" aria-hidden="true" />
-              الدفع عند الاستلام أو شام كاش
+              {shamCashAvailable
+                ? "الدفع عند الاستلام أو شام كاش"
+                : "الدفع عند الاستلام"}
             </li>
           )}
           <li className="inline-flex items-center gap-2">
