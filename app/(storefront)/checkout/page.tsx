@@ -10,7 +10,7 @@ import { getEnabledProviders } from "@/lib/checkout/providers";
 export const metadata: Metadata = {
   title: "إتمام الطلب",
   description:
-    "أكمل بيانات التوصيل واختر طريقة الدفع لتأكيد طلبك من ستايلك — الدفع عند الاستلام أو شام كاش بعربون مقدّم.",
+    "أكمل بيانات التوصيل واختر طريقة الدفع المناسبة لتأكيد طلبك من ستايلك.",
   robots: { index: false, follow: true },
 };
 
