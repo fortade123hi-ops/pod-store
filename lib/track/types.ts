@@ -24,7 +24,7 @@ export type TrackedOrder = {
   status: OrderStatus;
   createdAt: string;
   city: string;
-  /** True when the delivery city is Aleppo (24–48h estimate). */
+  /** True when the delivery city is Aleppo. */
   isAleppo: boolean;
   totalCents: number;
   itemCount: number;
