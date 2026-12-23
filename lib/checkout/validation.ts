@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { MAX_ITEM_QUANTITY } from "@/lib/cart/constants";
 import {
+  ALEPPO_ONLY_DELIVERY_MESSAGE,
+  isAleppoCity,
+} from "@/lib/constants";
+import {
   CHECKOUT_FIELDS,
   type CheckoutFieldErrors,
   type CheckoutLine,
@@ -36,7 +40,8 @@ export const checkoutFormSchema = z.object({
     .string()
     .trim()
     .min(2, "يرجى إدخال المدينة.")
-    .max(60, "اسم المدينة أطول من المسموح (60 حرفاً كحد أقصى)."),
+    .max(60, "اسم المدينة أطول من المسموح (60 حرفاً كحد أقصى).")
+    .refine(isAleppoCity, ALEPPO_ONLY_DELIVERY_MESSAGE),
   address: z
     .string()
     .trim()
