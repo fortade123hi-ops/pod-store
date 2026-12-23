@@ -484,14 +484,15 @@ function ReceiptView({
                       <span dir="ltr" className="font-bold tabular-nums">
                         {formatUSD(remainingCents)}
                       </span>
-                      ) نقداً عند وصول الطلب إلى عنوانك.
+                      ) نقداً عند وصول الطلب إلى عنوانك خلال أسبوع من تأكيده.
                     </>
                   ) : (
                     <>
                       <strong className="font-extrabold">
                         التوصيل والدفع:
                       </strong>{" "}
-                      يستلم المندوب المبلغ نقداً عند وصول الطلب إلى عنوانك.
+                      يستلم المندوب المبلغ نقداً عند وصول الطلب إلى عنوانك خلال
+                      أسبوع من تأكيده.
                     </>
                   )}
                 </span>
