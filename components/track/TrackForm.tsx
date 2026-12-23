@@ -97,10 +97,8 @@ function TrackResultCard({ order }: { order: TrackedOrder }) {
   const deliveryBody = isCancelled
     ? "إذا كان لديك استفسار حول سبب الإلغاء أو ترغب بإنشاء طلب جديد، تواصل معنا وسنساعدك بكل سرور."
     : isDelivered
-      ? "نأمل أن تنال القطعة إعجابك. إذا لاحظت أي عيب في الطباعة أو التصنيع، تواصل معنا خلال 48 ساعة من الاستلام مع صور توضّح المشكلة."
-      : order.isAleppo
-        ? "خلال 24–48 ساعة من تأكيد الطلب داخل مدينة حلب."
-        : "خلال 2–4 أيام عمل من تأكيد الطلب إلى باقي المحافظات السورية.";
+      ? "نأمل أن تنال القطعة إعجابك. يمكنك إرجاع أو استبدال القطعة خلال يوم واحد من الاستلام وفق الشروط، وإذا لاحظت أي عيب في الطباعة أو التصنيع فتواصل معنا خلال 48 ساعة من الاستلام مع صور توضّح المشكلة."
+      : "خلال أسبوع (7 أيام) من تأكيد الطلب.";
 
   return (
     <article
@@ -332,7 +330,7 @@ function TrackHelpCard() {
             التوصيل داخل حلب
           </dt>
           <dd className="mt-1.5 text-sm leading-7 text-muted-foreground">
-            خلال <strong className="font-extrabold text-foreground">24–48 ساعة</strong>{" "}
+            خلال <strong className="font-extrabold text-foreground">أسبوع (7 أيام)</strong>{" "}
             من تأكيد الطلب.
           </dd>
         </div>
@@ -342,7 +340,7 @@ function TrackHelpCard() {
             باقي المحافظات
           </dt>
           <dd className="mt-1.5 text-sm leading-7 text-muted-foreground">
-            خلال <strong className="font-extrabold text-foreground">2–4 أيام عمل</strong>{" "}
+            خلال <strong className="font-extrabold text-foreground">أسبوع (7 أيام)</strong>{" "}
             من تأكيد الطلب.
           </dd>
         </div>
