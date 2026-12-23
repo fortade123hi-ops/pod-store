@@ -1,4 +1,5 @@
 import type { CheckoutField, CheckoutFieldErrors } from "@/lib/checkout/types";
+import { ALEPPO_ONLY_DELIVERY_MESSAGE } from "@/lib/constants";
 
 /**
  * Translate error codes raised by `place_order` (or the checkout service)
@@ -43,7 +44,7 @@ const FIELD_CODES: Record<
   },
   invalid_customer_city: {
     field: "city",
-    message: "يرجى إدخال المدينة.",
+    message: ALEPPO_ONLY_DELIVERY_MESSAGE,
   },
   invalid_customer_address: {
     field: "address",
