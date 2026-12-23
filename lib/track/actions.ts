@@ -1,5 +1,6 @@
 "use server";
 
+import { isAleppoCity } from "@/lib/constants";
 import { normalizePhone } from "@/lib/format";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { TrackOrderResult } from "@/lib/track/types";
@@ -17,15 +18,6 @@ const UNAVAILABLE_MESSAGE =
 function readString(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === "string" ? value : "";
-}
-
-function isAleppoCity(city: string): boolean {
-  const normalized = city.trim().toLowerCase();
-  return (
-    normalized.includes("حلب") ||
-    normalized.includes("aleppo") ||
-    normalized.includes("halab")
-  );
 }
 
 /**
