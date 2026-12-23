@@ -99,7 +99,7 @@ export default function StudioPage() {
       </header>
 
       <aside
-        aria-label="سياسة إرجاع القطع المصممة"
+        aria-label="سياسة الإرجاع والاستبدال للقطع المصممة"
         className="mt-6 flex max-w-3xl items-start gap-3.5 rounded-2xl border border-warning/25 bg-warning/5 p-4 sm:gap-4 sm:p-5"
       >
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-warning/10 text-warning">
@@ -107,13 +107,15 @@ export default function StudioPage() {
         </span>
         <div className="min-w-0">
           <p className="text-sm font-extrabold text-foreground sm:text-base">
-            ملاحظة مهمة حول التصميم الخاص
+            ملاحظة حول الإرجاع والاستبدال
           </p>
           <p className="mt-1.5 text-sm leading-7 text-muted-foreground">
-            الملابس التي تُصمَّم أو تُطبع خصيصاً لك لا يمكن إرجاعها أو استبدالها
-            لأسباب تتعلق بتغيير المقاس أو اللون أو الرأي الشخصي، إلا إذا وصلت
-            بعيب في الطباعة أو التصنيع. في حال وجود عيب، أبلغنا خلال 48 ساعة من
-            الاستلام وسنستبدلها مجاناً.
+            يمكنك إرجاع أو استبدال القطعة المصممة خصيصاً خلال يوم واحد من
+            الاستلام وفق الشروط نفسها المطبقة على القطع الجاهزة: أن تكون بحالتها
+            الأصلية وغير مستخدمة وبكامل تغليفها، مع تحمّل تكلفة التوصيل وبعد
+            موافقة فريق المتجر. وإذا وصلت القطعة بعيب في الطباعة أو التصنيع
+            فأبلغنا خلال 48 ساعة من الاستلام مع صور توضّح المشكلة وسنستبدلها
+            مجاناً.
           </p>
           <Link
             href="/terms"
