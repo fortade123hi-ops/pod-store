@@ -11,6 +11,7 @@ import { ContactForm } from "@/components/contact/ContactForm";
 import { Container } from "@/components/ui/Container";
 import { getCatalog } from "@/lib/catalog/queries";
 import type { StoreSettings } from "@/lib/catalog/types";
+import { isShamCashConfigured } from "@/lib/checkout/sham-cash";
 import {
   WHATSAPP_DEFAULT_MESSAGE,
   getContactInfo,
@@ -164,6 +165,7 @@ async function ContactContents() {
   const result = await getCatalog();
   const settings = result.ok ? result.data.settings : null;
   const channels = resolveChannels(settings);
+  const shamCashAvailable = isShamCashConfigured(settings);
 
   return (
     <div className="mt-10 grid gap-6 lg:grid-cols-12 lg:items-start">
@@ -198,8 +200,9 @@ async function ContactContents() {
               للاستفسار عن تصميم خاص، وضّح نوع القطعة واللون والمقاس المطلوب.
             </li>
             <li>
-              لا ترسل بيانات بطاقات مصرفية؛ الدفع يتم نقداً عند الاستلام أو عبر
-              تحويل شام كاش (عربون مقدّم والباقي عند الاستلام).
+              {shamCashAvailable
+                ? "لا ترسل بيانات بطاقات مصرفية؛ الدفع يتم نقداً عند الاستلام أو عبر تحويل شام كاش (عربون مقدّم والباقي عند الاستلام)."
+                : "لا ترسل بيانات بطاقات مصرفية؛ الدفع يتم نقداً عند الاستلام."}
             </li>
           </ul>
         </div>
