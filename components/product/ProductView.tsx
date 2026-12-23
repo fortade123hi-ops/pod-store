@@ -34,6 +34,8 @@ type ProductViewProps = {
   allProducts: CatalogProduct[];
   /** Effective SYP-per-USD rate for display, or `null` to hide SYP. */
   sypRate: number | null;
+  /** Whether Sham Cash is enabled and fully configured for checkout. */
+  shamCashAvailable: boolean;
   /** Approved customer reviews for this product. */
   reviews: Review[];
 };
@@ -43,6 +45,7 @@ export function ProductView({
   product,
   allProducts,
   sypRate,
+  shamCashAvailable,
   reviews,
 }: ProductViewProps) {
   const isBlank = product.kind === "blank";
@@ -54,6 +57,20 @@ export function ProductView({
         reviews.length
       : 0;
 
+  const paymentCard = shamCashAvailable
+    ? {
+        icon: Banknote,
+        title: "طرق دفع مرنة",
+        description:
+          "ادفع نقداً عند الاستلام، أو عبر شام كاش بعربون مقدّم والباقي عند وصول طلبك.",
+      }
+    : {
+        icon: Banknote,
+        title: "الدفع عند الاستلام",
+        description:
+          "ادفع نقداً لمندوب التوصيل عند استلام طلبك، دون أي دفع مسبق.",
+      };
+
   const infoCards = [
     isBlank
       ? {
@@ -62,12 +79,7 @@ export function ProductView({
           description:
             "اختر اللون ثم افتح الاستوديو لرفع صورتك أو إضافة نصك ومعاينة تصميمك قبل الطلب.",
         }
-      : {
-          icon: Banknote,
-          title: "طرق دفع مرنة",
-          description:
-            "ادفع نقداً عند الاستلام، أو عبر شام كاش بعربون مقدّم والباقي عند وصول طلبك.",
-        },
+      : paymentCard,
     {
       icon: BadgeCheck,
       title: "جودة طباعة عالية",
@@ -159,7 +171,9 @@ export function ProductView({
   }
   specs.push({
     label: "طريقة الدفع",
-    value: "الدفع عند الاستلام أو شام كاش (عربون مقدّم)",
+    value: shamCashAvailable
+      ? "الدفع عند الاستلام أو شام كاش (عربون مقدّم)"
+      : "الدفع عند الاستلام",
   });
   specs.push({
     label: "العناية بالقطعة",
@@ -259,7 +273,11 @@ export function ProductView({
       </nav>
 
       <div className="mt-6">
-        <ProductPurchase product={product} sypRate={sypRate} />
+        <ProductPurchase
+          product={product}
+          sypRate={sypRate}
+          shamCashAvailable={shamCashAvailable}
+        />
       </div>
 
       <section
