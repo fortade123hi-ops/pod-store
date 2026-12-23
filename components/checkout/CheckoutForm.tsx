@@ -47,7 +47,10 @@ import type {
   CheckoutProviderOption,
   PlaceOrderActionResult,
 } from "@/lib/checkout/types";
-import { getSupportWhatsAppUrl } from "@/lib/constants";
+import {
+  ALEPPO_ONLY_DELIVERY_MESSAGE,
+  getSupportWhatsAppUrl,
+} from "@/lib/constants";
 import { formatSYP, formatUSD } from "@/lib/format";
 import { useIsClient } from "@/lib/hooks/useIsClient";
 import { cn } from "@/lib/utils";
@@ -413,19 +416,32 @@ export function CheckoutForm({ settings, providers }: CheckoutFormProps) {
                 name="city"
                 type="text"
                 autoComplete="address-level2"
-                placeholder="مثال: حلب"
+                placeholder="حلب"
                 value={values.city}
                 onChange={(event) => handleChange("city", event)}
                 required
                 aria-required="true"
                 aria-invalid={cityError ? true : undefined}
-                aria-describedby={cityError ? `${FIELD_IDS.city}-error` : undefined}
+                aria-describedby={
+                  cityError
+                    ? `${FIELD_IDS.city}-error`
+                    : `${FIELD_IDS.city}-hint`
+                }
                 className={cn(inputClass, "h-12")}
               />
-              <FieldError
-                id={`${FIELD_IDS.city}-error`}
-                message={cityError}
-              />
+              {cityError ? (
+                <FieldError
+                  id={`${FIELD_IDS.city}-error`}
+                  message={cityError}
+                />
+              ) : (
+                <p
+                  id={`${FIELD_IDS.city}-hint`}
+                  className="mt-1.5 text-xs leading-5 text-muted-foreground"
+                >
+                  {ALEPPO_ONLY_DELIVERY_MESSAGE}
+                </p>
+              )}
             </div>
 
             <div className="sm:col-span-2">
