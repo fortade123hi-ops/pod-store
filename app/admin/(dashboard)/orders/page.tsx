@@ -113,8 +113,8 @@ async function OrdersContent({
             الطلبات
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-7 text-muted-foreground">
-            راجع طلبات الدفع عند الاستلام وطلبات شام كاش، وحدّث حالة كل طلب،
-            وافحص التصاميم المخصصة وملفات الطباعة المرفقة.
+            راجع طلبات الدفع عند الاستلام وطلبات شام كاش، وحدّث حالة كل طلب
+            ورقم شحنته، وافحص التصاميم المخصصة وملفات الطباعة المرفقة.
           </p>
         </div>
         <p className="rounded-full border border-border bg-card px-4 py-2 text-xs font-bold text-muted-foreground">
@@ -177,7 +177,7 @@ async function OrdersContent({
               name="q"
               defaultValue={q}
               maxLength={100}
-              placeholder="ابحث برقم الطلب، اسم العميل، الهاتف، المدينة أو العنوان…"
+              placeholder="ابحث برقم الطلب، رقم الشحنة، اسم العميل، الهاتف، المدينة أو العنوان…"
               className={cn(adminInputClass, "ps-10")}
             />
           </div>
@@ -278,7 +278,18 @@ async function OrdersContent({
                       </p>
                     </td>
                     <td className="px-4 py-3.5 align-top text-muted-foreground">
-                      {order.city}
+                      <span className="block">{order.city}</span>
+                      {order.tracking_number ? (
+                        <span className="mt-1 block text-[11px] text-muted-foreground">
+                          شحنة:{" "}
+                          <span
+                            dir="ltr"
+                            className="inline-block font-mono font-semibold text-foreground"
+                          >
+                            {order.tracking_number}
+                          </span>
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3.5 text-center align-top tabular-nums">
                       {order.items_count}
@@ -376,6 +387,17 @@ async function OrdersContent({
                     <dd className="mt-0.5 text-muted-foreground">
                       {order.city}
                     </dd>
+                    {order.tracking_number ? (
+                      <dd className="mt-1 text-xs text-muted-foreground">
+                        شحنة:{" "}
+                        <span
+                          dir="ltr"
+                          className="inline-block break-all font-mono font-semibold text-foreground"
+                        >
+                          {order.tracking_number}
+                        </span>
+                      </dd>
+                    ) : null}
                   </div>
                   <div>
                     <dt className="text-xs font-semibold text-muted-foreground">
