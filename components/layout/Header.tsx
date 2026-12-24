@@ -47,7 +47,7 @@ export function Header() {
         <Link
           href="/"
           onClick={closeMenu}
-          className="flex shrink-0 items-center gap-2.5 rounded-xl"
+          className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl"
           aria-label={`${SITE_NAME} — الصفحة الرئيسية`}
         >
           <span
@@ -141,7 +141,7 @@ export function Header() {
                   onClick={closeMenu}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors",
+                    "rounded-xl px-3 py-3 text-sm font-semibold transition-colors",
                     active
                       ? "bg-muted text-foreground"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -156,7 +156,7 @@ export function Header() {
             <Link
               href="/login"
               onClick={closeMenu}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
+              className={buttonVariants({ variant: "outline", size: "md" })}
             >
               <User className="size-4" aria-hidden="true" />
               حسابي
@@ -164,7 +164,7 @@ export function Header() {
             <Link
               href="/cart"
               onClick={closeMenu}
-              className={buttonVariants({ variant: "secondary", size: "sm" })}
+              className={buttonVariants({ variant: "secondary", size: "md" })}
             >
               <ShoppingBag className="size-4" aria-hidden="true" />
               السلة
