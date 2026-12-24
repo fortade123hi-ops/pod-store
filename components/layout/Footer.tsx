@@ -31,7 +31,7 @@ export async function Footer() {
         <div className="space-y-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-2.5 rounded-xl"
+            className="inline-flex min-h-11 items-center gap-2.5 rounded-xl"
             aria-label={`${SITE_NAME} — الصفحة الرئيسية`}
           >
             <span
