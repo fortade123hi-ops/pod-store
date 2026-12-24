@@ -705,7 +705,7 @@ export function createMcpServer(): McpServer {
     {
       title: "Update order",
       description:
-        "Change an order's status, payment status, Sham Cash deposit verification and/or admin notes. Identify the order by order_id or order_number; only the fields you pass are changed (pass admin_notes: null or '' to clear notes; deposit_verified is only valid for sham_cash orders).",
+        "Change an order's status, payment status, Sham Cash deposit verification, tracking number and/or admin notes. Identify the order by order_id or order_number; only the fields you pass are changed (pass admin_notes: null or '' to clear notes, tracking_number: null or '' to clear tracking; deposit_verified is only valid for sham_cash orders).",
       inputSchema: {
         order_id: z
           .string()
@@ -736,6 +736,19 @@ export function createMcpServer(): McpServer {
           .nullable()
           .optional()
           .describe("Internal admin notes (max 2000 characters)."),
+        tracking_number: z
+          .string()
+          .trim()
+          .max(100)
+          .refine(
+            (value) => !/[\u0000-\u001f\u007f]/.test(value),
+            "tracking_number must not contain control characters.",
+          )
+          .nullable()
+          .optional()
+          .describe(
+            "Optional carrier tracking number (max 100 characters) shown to admins and on verified /track results; pass null or '' to clear.",
+          ),
       },
       annotations: WRITE,
     },
@@ -748,6 +761,7 @@ export function createMcpServer(): McpServer {
           payment_status: input.payment_status,
           deposit_verified: input.deposit_verified,
           admin_notes: input.admin_notes,
+          tracking_number: input.tracking_number,
         }),
       ),
   );

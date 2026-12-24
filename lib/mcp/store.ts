@@ -62,7 +62,7 @@ const PRODUCT_VARIANT_COLUMNS =
 const PRODUCT_IMAGE_COLUMNS =
   "id, product_id, storage_path, alt, sort_order, created_at";
 const ORDER_COLUMNS =
-  "id, order_number, user_id, status, payment_method, payment_status, currency, subtotal, shipping_fee, discount_total, total, deposit_amount, remaining_amount, payment_reference, deposit_verified_at, customer_name, customer_phone, city, address_line, notes, admin_notes, created_at, updated_at";
+  "id, order_number, user_id, status, payment_method, payment_status, currency, subtotal, shipping_fee, discount_total, total, deposit_amount, remaining_amount, payment_reference, deposit_verified_at, tracking_number, customer_name, customer_phone, city, address_line, notes, admin_notes, created_at, updated_at";
 const CONTACT_MESSAGE_COLUMNS =
   "id, name, email, phone, subject, message, status, created_at";
 const STORE_SETTINGS_COLUMNS =
@@ -236,6 +236,7 @@ function mapOrderRow(row: Tables<"orders">) {
     payment_reference: row.payment_reference,
     deposit_verified_at: row.deposit_verified_at,
     deposit_verified: Boolean(row.deposit_verified_at),
+    tracking_number: row.tracking_number,
     customer_name: row.customer_name,
     customer_phone: row.customer_phone,
     city: row.city,
@@ -1331,6 +1332,7 @@ export type UpdateOrderInput = {
   payment_status?: PaymentStatus;
   deposit_verified?: boolean;
   admin_notes?: string | null;
+  tracking_number?: string | null;
 };
 
 export async function updateOrder(input: UpdateOrderInput) {
@@ -1381,10 +1383,23 @@ export async function updateOrder(input: UpdateOrderInput) {
   if (input.admin_notes !== undefined) {
     patch.admin_notes = emptyToNull(input.admin_notes);
   }
+  if (input.tracking_number !== undefined) {
+    const trackingNumber = emptyToNull(input.tracking_number);
+    if (
+      trackingNumber !== null &&
+      (trackingNumber.length > 100 ||
+        /[\u0000-\u001f\u007f]/.test(trackingNumber))
+    ) {
+      throw new Error(
+        "tracking_number must be at most 100 characters without control characters.",
+      );
+    }
+    patch.tracking_number = trackingNumber;
+  }
 
   if (Object.keys(patch).length === 0) {
     throw new Error(
-      "No fields to update. Provide status, payment_status, deposit_verified or admin_notes.",
+      "No fields to update. Provide status, payment_status, deposit_verified, tracking_number or admin_notes.",
     );
   }
 
@@ -1436,6 +1451,9 @@ export async function updateOrder(input: UpdateOrderInput) {
   if ((order.admin_notes ?? null) !== (updated.admin_notes ?? null)) {
     orderChanges.push("• الملاحظات الداخلية: تم التحديث");
   }
+  if ((order.tracking_number ?? null) !== (updated.tracking_number ?? null)) {
+    orderChanges.push("• رقم الشحنة/التتبع: تم التحديث");
+  }
   if (orderChanges.length > 0) {
     runAfterResponse(() =>
       notifyStoreChange({
@@ -1451,7 +1469,12 @@ export async function updateOrder(input: UpdateOrderInput) {
     );
   }
 
-  revalidateAdminPaths(["/admin", "/admin/orders", `/admin/orders/${order.id}`]);
+  revalidateAdminPaths([
+    "/admin",
+    "/admin/orders",
+    "/admin/reports",
+    `/admin/orders/${order.id}`,
+  ]);
   return {
     order: mapOrderRow(updated),
     message: "Order updated.",
