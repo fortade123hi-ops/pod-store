@@ -62,7 +62,7 @@ export async function trackOrderAction(
     const { data: order, error: orderError } = await supabase
       .from("orders")
       .select(
-        "id, order_number, status, customer_phone, city, total, created_at",
+        "id, order_number, status, customer_phone, city, total, tracking_number, created_at",
       )
       .eq("order_number", parsed.data.order_number)
       .maybeSingle();
@@ -122,6 +122,7 @@ export async function trackOrderAction(
         createdAt: order.created_at,
         city: order.city,
         isAleppo: isAleppoCity(order.city),
+        trackingNumber: order.tracking_number,
         totalCents: order.total,
         itemCount: items.reduce((total, item) => total + item.quantity, 0),
         items,

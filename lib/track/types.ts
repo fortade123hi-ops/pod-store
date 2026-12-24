@@ -26,6 +26,8 @@ export type TrackedOrder = {
   city: string;
   /** True when the delivery city is Aleppo. */
   isAleppo: boolean;
+  /** Optional carrier tracking number entered by the store admin. */
+  trackingNumber: string | null;
   totalCents: number;
   itemCount: number;
   items: TrackedOrderItem[];
