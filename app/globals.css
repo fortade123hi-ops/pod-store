@@ -93,3 +93,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Keep form controls at 16px on touch devices so iOS Safari never auto-zooms
+   the page when an input receives focus. Buttons/checkboxes/ranges unaffected. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
