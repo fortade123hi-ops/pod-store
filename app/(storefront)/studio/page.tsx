@@ -118,7 +118,7 @@ export default function StudioPage() {
           </p>
           <Link
             href="/terms"
-            className="mt-2 inline-flex text-xs font-bold text-foreground underline decoration-warning/50 underline-offset-4 transition-colors hover:text-brand"
+            className="mt-1 inline-flex min-h-11 items-center text-xs font-bold text-foreground underline decoration-warning/50 underline-offset-4 transition-colors hover:text-brand"
           >
             اقرأ سياسة الإرجاع والاستبدال
           </Link>
