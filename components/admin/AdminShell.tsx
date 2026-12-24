@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import {
+  BarChart3,
   ClipboardList,
   LayoutDashboard,
   LogOut,
@@ -36,6 +37,7 @@ type NavItem = {
 const NAV_ITEMS: NavItem[] = [
   { href: "/admin", label: "نظرة عامة", icon: LayoutDashboard, exact: true },
   { href: "/admin/orders", label: "الطلبات", icon: ClipboardList },
+  { href: "/admin/reports", label: "التقارير", icon: BarChart3 },
   { href: "/admin/products", label: "المنتجات والمخزون", icon: Package },
   { href: "/admin/patterns", label: "نقشات الاستوديو", icon: Palette },
   { href: "/admin/reviews", label: "الآراء", icon: Star },

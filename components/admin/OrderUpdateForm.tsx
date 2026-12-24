@@ -8,6 +8,7 @@ import { AdminSubmitButton } from "@/components/admin/AdminSubmitButton";
 import { updateOrderAction } from "@/lib/admin/order-actions";
 import {
   adminHintClass,
+  adminInputClass,
   adminLabelClass,
   adminSelectClass,
   adminTextareaClass,
@@ -28,14 +29,16 @@ type OrderUpdateFormProps = {
   initialStatus: OrderStatus;
   initialPaymentStatus: PaymentStatus;
   initialAdminNotes: string;
+  initialTrackingNumber: string;
 };
 
-/** Form for updating an order's fulfilment status, payment status and notes. */
+/** Form for updating an order's fulfilment status, payment status, tracking and notes. */
 export function OrderUpdateForm({
   orderId,
   initialStatus,
   initialPaymentStatus,
   initialAdminNotes,
+  initialTrackingNumber,
 }: OrderUpdateFormProps) {
   const [state, formAction, pending] = useActionState(
     updateOrderAction,
@@ -45,6 +48,7 @@ export function OrderUpdateForm({
   const [paymentStatus, setPaymentStatus] =
     useState<PaymentStatus>(initialPaymentStatus);
   const [adminNotes, setAdminNotes] = useState(initialAdminNotes);
+  const [trackingNumber, setTrackingNumber] = useState(initialTrackingNumber);
   const [edited, setEdited] = useState<Record<string, boolean>>({});
 
   const hasEdited = Object.keys(edited).length > 0;
@@ -54,6 +58,9 @@ export function OrderUpdateForm({
     ? undefined
     : fieldErrors?.payment_status;
   const notesError = edited.admin_notes ? undefined : fieldErrors?.admin_notes;
+  const trackingError = edited.tracking_number
+    ? undefined
+    : fieldErrors?.tracking_number;
   const showSuccess = state.status === "success" && !hasEdited;
   const showError = state.status === "error" && !hasEdited;
 
@@ -122,6 +129,44 @@ export function OrderUpdateForm({
           id="order-payment-status-error"
           message={paymentError}
         />
+      </div>
+
+      <div>
+        <label htmlFor="order-tracking-number" className={adminLabelClass}>
+          رقم الشحنة / التتبع
+        </label>
+        <input
+          id="order-tracking-number"
+          name="tracking_number"
+          type="text"
+          dir="ltr"
+          maxLength={100}
+          autoComplete="off"
+          placeholder="مثال: SY-123456789"
+          value={trackingNumber}
+          onChange={(event) => {
+            setTrackingNumber(event.target.value);
+            setEdited((previous) => ({
+              ...previous,
+              tracking_number: true,
+            }));
+          }}
+          aria-invalid={trackingError ? true : undefined}
+          aria-describedby={
+            trackingError
+              ? "order-tracking-number-error"
+              : "order-tracking-number-hint"
+          }
+          className={cn(adminInputClass, "text-start")}
+        />
+        <AdminFieldError
+          id="order-tracking-number-error"
+          message={trackingError}
+        />
+        <p id="order-tracking-number-hint" className={adminHintClass}>
+          اختياري. يظهر لمديري المتجر وفي صفحة تتبّع الطلب للعميل بعد التحقق
+          من رقم الطلب والهاتف.
+        </p>
       </div>
 
       <div>
