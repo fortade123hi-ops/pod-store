@@ -503,6 +503,25 @@ async function OrderDetailContent({
                   </span>
                 </dd>
               </div>
+              <div>
+                <dt className="text-xs font-semibold text-muted-foreground">
+                  رقم الشحنة / التتبع
+                </dt>
+                <dd className="mt-1">
+                  {order.tracking_number ? (
+                    <span
+                      dir="ltr"
+                      className="inline-block select-all break-all text-start font-mono text-sm font-bold text-foreground"
+                    >
+                      {order.tracking_number}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">
+                      لم يُضف رقم شحنة بعد.
+                    </span>
+                  )}
+                </dd>
+              </div>
               {order.notes ? (
                 <div>
                   <dt className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
@@ -660,7 +679,8 @@ async function OrderDetailContent({
               تحديث حالة الطلب
             </h2>
             <p className="mt-1 text-xs leading-6 text-muted-foreground">
-              غيّر حالة الطلب والدفع وأضف ملاحظات داخلية لفريق المتجر.
+              غيّر حالة الطلب والدفع ورقم الشحنة وأضف ملاحظات داخلية لفريق
+              المتجر.
             </p>
             <div className="mt-4">
               <OrderUpdateForm
@@ -668,6 +688,7 @@ async function OrderDetailContent({
                 initialStatus={order.status}
                 initialPaymentStatus={order.payment_status}
                 initialAdminNotes={order.admin_notes ?? ""}
+                initialTrackingNumber={order.tracking_number ?? ""}
               />
             </div>
           </section>
