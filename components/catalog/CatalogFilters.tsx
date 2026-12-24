@@ -16,7 +16,7 @@ type CatalogFiltersProps = {
 };
 
 const chipBase =
-  "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:px-4";
+  "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:h-10 sm:px-4";
 const chipActive = "border-foreground bg-foreground text-background";
 const chipIdle =
   "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground";
