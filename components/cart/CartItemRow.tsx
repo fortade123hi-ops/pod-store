@@ -119,7 +119,7 @@ export function CartItemRow({
             type="button"
             onClick={() => onRemove(item.key)}
             aria-label={`حذف ${variantLabel} من السلة`}
-            className="grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-danger/10 hover:text-danger"
+            className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-danger/10 hover:text-danger"
           >
             <Trash2 className="size-4" aria-hidden="true" />
           </button>
@@ -130,14 +130,14 @@ export function CartItemRow({
             <div
               role="group"
               aria-label={`كمية ${variantLabel}`}
-              className="flex h-10 w-32 items-center justify-between rounded-full border border-border bg-background px-1"
+              className="flex h-12 w-40 items-center justify-between rounded-full border border-border bg-background px-1"
             >
               <button
                 type="button"
                 onClick={() => onQuantityChange(item.key, item.quantity - 1)}
                 disabled={item.quantity <= 1}
                 aria-label={`تقليل كمية ${variantLabel}`}
-                className="grid size-8 place-items-center rounded-full text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
+                className="grid size-11 place-items-center rounded-full text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
               >
                 <Minus className="size-3.5" aria-hidden="true" />
               </button>
@@ -154,7 +154,7 @@ export function CartItemRow({
                 onClick={() => onQuantityChange(item.key, item.quantity + 1)}
                 disabled={atMax}
                 aria-label={`زيادة كمية ${variantLabel}`}
-                className="grid size-8 place-items-center rounded-full text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
+                className="grid size-11 place-items-center rounded-full text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
               >
                 <Plus className="size-3.5" aria-hidden="true" />
               </button>
