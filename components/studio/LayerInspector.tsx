@@ -64,7 +64,7 @@ type LayerInspectorProps = {
 };
 
 const inputClass =
-  "w-full rounded-2xl border border-border bg-background px-3.5 text-sm text-foreground shadow-sm transition-colors placeholder:text-muted-foreground/70 focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+  "w-full rounded-2xl border border-border bg-background px-3.5 text-base text-foreground shadow-sm transition-colors placeholder:text-muted-foreground/70 focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:text-sm";
 
 const ALIGN_OPTIONS: readonly {
   value: StudioTextAlign;
@@ -143,7 +143,7 @@ function DimensionField({
               event.currentTarget.blur();
             }
           }}
-          className="h-11 w-full rounded-2xl border border-border bg-background ps-3 pe-9 text-sm font-extrabold tabular-nums text-foreground shadow-sm transition-colors focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="h-12 w-full rounded-2xl border border-border bg-background ps-3 pe-9 text-base font-extrabold tabular-nums text-foreground shadow-sm transition-colors focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:h-11 sm:text-sm"
         />
         <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center text-[11px] font-semibold text-muted-foreground">
           سم
@@ -335,7 +335,7 @@ function RotationControl({
             type="button"
             onClick={() => onRotationChange(0)}
             disabled={Math.abs(rotation) < 0.01}
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+            className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-[11px] font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
           >
             <RotateCcw className="size-3" aria-hidden="true" />
             تصفير
@@ -358,7 +358,7 @@ function RotationControl({
         value={rounded}
         aria-valuetext={`${rounded} درجة`}
         onChange={(event) => onRotationChange(Number(event.target.value))}
-        className="h-2 w-full cursor-pointer accent-brand"
+        className="h-11 w-full cursor-pointer accent-brand"
       />
       <p className="mt-1.5 text-[11px] leading-5 text-muted-foreground">
         يمكنك أيضاً تدوير العنصر بسحب المقبض الدائري في المعاينة. استخدم أسهم
@@ -416,7 +416,7 @@ function TextControls({
                 fontFamily: event.target.value as StudioFontId,
               })
             }
-            className={cn(inputClass, "h-11")}
+            className={cn(inputClass, "h-12 sm:h-11")}
           >
             {STUDIO_FONTS.map((font) => (
               <option key={font.id} value={font.id}>
@@ -468,7 +468,7 @@ function TextControls({
           onChange={(event) =>
             onTextStyleChange({ fontSize: Number(event.target.value) })
           }
-          className="h-2 w-full cursor-pointer accent-brand"
+          className="h-11 w-full cursor-pointer accent-brand"
         />
       </div>
 
@@ -493,7 +493,7 @@ function TextControls({
                 title={option.label}
                 onClick={() => onTextStyleChange({ align: option.value })}
                 className={cn(
-                  "grid h-10 place-items-center rounded-xl border-2 transition-colors",
+                  "grid h-11 place-items-center rounded-xl border-2 transition-colors",
                   pressed
                     ? "border-foreground bg-foreground text-background"
                     : "border-border bg-background text-foreground hover:border-foreground/40",
@@ -526,21 +526,26 @@ function TextControls({
                 aria-pressed={pressed}
                 title={swatch.name}
                 onClick={() => onTextStyleChange({ fill: swatch.hex })}
-                className={cn(
-                  "grid size-8 place-items-center rounded-full border-2 border-black/10 transition-shadow",
-                  pressed &&
-                    "ring-2 ring-brand ring-offset-2 ring-offset-background",
-                )}
-                style={{ backgroundColor: swatch.hex }}
+                className="group grid size-11 place-items-center rounded-full transition-shadow"
               >
-                {pressed && (
-                  <Check
-                    className="size-4"
-                    strokeWidth={3}
-                    style={{ color: contrastColor(swatch.hex) }}
-                    aria-hidden="true"
-                  />
-                )}
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "grid size-8 place-items-center rounded-full border-2 border-black/10 transition-shadow",
+                    pressed &&
+                      "ring-2 ring-brand ring-offset-2 ring-offset-background",
+                  )}
+                  style={{ backgroundColor: swatch.hex }}
+                >
+                  {pressed && (
+                    <Check
+                      className="size-4"
+                      strokeWidth={3}
+                      style={{ color: contrastColor(swatch.hex) }}
+                      aria-hidden="true"
+                    />
+                  )}
+                </span>
               </button>
             );
           })}
@@ -553,7 +558,7 @@ function TextControls({
               onChange={(event) =>
                 onTextStyleChange({ fill: event.target.value })
               }
-              className="h-8 w-10 cursor-pointer rounded-xl border border-border bg-background p-1"
+              className="h-11 w-12 cursor-pointer rounded-xl border border-border bg-background p-1"
             />
             <span className="text-[11px] font-semibold text-muted-foreground">
               مخصص
@@ -589,7 +594,7 @@ export function LayerInspector({
   return (
     <section
       aria-label="خصائص العنصر المحدد"
-      className="rounded-3xl border border-border bg-card p-4 pb-20 shadow-soft sm:p-5 sm:pb-20 lg:pb-5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[60] max-lg:max-h-[46svh] max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-b-none max-lg:rounded-t-3xl max-lg:border-x-0 max-lg:border-b-0 max-lg:shadow-[0_-18px_40px_-20px_rgb(0_0_0/0.35)]"
+      className="rounded-3xl border border-border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-soft sm:p-5 sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] lg:pb-5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-[60] max-lg:max-h-[46svh] max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-b-none max-lg:rounded-t-3xl max-lg:border-x-0 max-lg:border-b-0 max-lg:shadow-[0_-18px_40px_-20px_rgb(0_0_0/0.35)]"
     >
       <div
         aria-hidden="true"
@@ -614,7 +619,7 @@ export function LayerInspector({
               onClick={onClose}
               aria-label="إغلاق خصائص العنصر"
               title="إغلاق"
-              className="grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:hidden"
+              className="grid size-11 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:hidden"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -649,7 +654,7 @@ export function LayerInspector({
         <button
           type="button"
           onClick={onDuplicate}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
+          className={buttonVariants({ variant: "outline", size: "md" })}
         >
           <Copy className="size-4" aria-hidden="true" />
           تكرار
@@ -659,7 +664,7 @@ export function LayerInspector({
           onClick={onDelete}
           className={buttonVariants({
             variant: "outline",
-            size: "sm",
+            size: "md",
             className: "text-danger hover:bg-danger/10 hover:text-danger",
           })}
         >
@@ -670,7 +675,7 @@ export function LayerInspector({
           type="button"
           onClick={() => onMove("forward")}
           disabled={!canMoveForward}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
+          className={buttonVariants({ variant: "outline", size: "md" })}
         >
           <BringToFront className="size-4" aria-hidden="true" />
           نقله للأمام
@@ -679,7 +684,7 @@ export function LayerInspector({
           type="button"
           onClick={() => onMove("backward")}
           disabled={!canMoveBackward}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
+          className={buttonVariants({ variant: "outline", size: "md" })}
         >
           <SendToBack className="size-4" aria-hidden="true" />
           نقله للخلف
