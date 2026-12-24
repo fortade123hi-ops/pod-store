@@ -900,7 +900,7 @@ export function StudioWorkspace({
                     aria-pressed={active}
                     onClick={() => handleSideChange(option)}
                     className={cn(
-                      "inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+                      "inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
                       active
                         ? "bg-foreground text-background shadow-sm"
                         : "text-muted-foreground hover:text-foreground",
@@ -932,7 +932,7 @@ export function StudioWorkspace({
                 title="تراجع (Ctrl+Z)"
                 className={buttonVariants({
                   variant: "ghost",
-                  size: "sm",
+                  size: "md",
                   className: "px-3 text-xs",
                 })}
               >
@@ -947,7 +947,7 @@ export function StudioWorkspace({
                 title="إعادة (Ctrl+Shift+Z)"
                 className={buttonVariants({
                   variant: "ghost",
-                  size: "sm",
+                  size: "md",
                   className: "px-3 text-xs",
                 })}
               >
@@ -960,7 +960,7 @@ export function StudioWorkspace({
                 aria-pressed={showGuides}
                 className={buttonVariants({
                   variant: "ghost",
-                  size: "sm",
+                  size: "md",
                   className: "px-3 text-xs",
                 })}
               >
@@ -977,7 +977,7 @@ export function StudioWorkspace({
                 disabled={!hasLayers || isSubmitting}
                 className={buttonVariants({
                   variant: "ghost",
-                  size: "sm",
+                  size: "md",
                   className:
                     "px-3 text-xs text-danger hover:bg-danger/10 hover:text-danger",
                 })}
@@ -1092,7 +1092,7 @@ export function StudioWorkspace({
                 <button
                   type="button"
                   onClick={() => setPatternsOpen(false)}
-                  className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-xl px-3 py-2 text-xs font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
                   إغلاق
                 </button>
@@ -1268,7 +1268,7 @@ export function StudioWorkspace({
               <div
                 role="group"
                 aria-label="الكمية"
-                className="flex h-11 w-36 items-center justify-between rounded-full border border-border bg-background px-1"
+                className="flex h-12 w-40 items-center justify-between rounded-full border border-border bg-background px-1"
               >
                 <button
                   type="button"
@@ -1277,7 +1277,7 @@ export function StudioWorkspace({
                   }
                   disabled={effectiveQuantity <= 1 || isSubmitting}
                   aria-label="تقليل الكمية"
-                  className="grid size-8 place-items-center rounded-full text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
+                  className="grid size-11 place-items-center rounded-full text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
                 >
                   <Minus className="size-4" aria-hidden="true" />
                 </button>
@@ -1296,7 +1296,7 @@ export function StudioWorkspace({
                   }
                   disabled={effectiveQuantity >= maxQuantity || isSubmitting}
                   aria-label="زيادة الكمية"
-                  className="grid size-8 place-items-center rounded-full text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
+                  className="grid size-11 place-items-center rounded-full text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
                 >
                   <Plus className="size-4" aria-hidden="true" />
                 </button>
