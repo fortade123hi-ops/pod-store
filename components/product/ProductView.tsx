@@ -446,7 +446,7 @@ export function ProductView({
             </div>
             <Link
               href="/shop"
-              className="text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
             >
               عرض كل المنتجات
             </Link>
