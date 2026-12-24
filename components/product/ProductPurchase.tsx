@@ -400,7 +400,7 @@ export function ProductPurchase({
               <div
                 role="group"
                 aria-label="الكمية"
-                className="flex h-12 items-center justify-between rounded-full border border-border bg-background px-1.5 sm:w-40"
+                className="flex h-12 items-center justify-between rounded-full border border-border bg-background px-1 sm:w-40"
               >
                 <button
                   type="button"
@@ -409,7 +409,7 @@ export function ProductPurchase({
                   }
                   disabled={effectiveQuantity <= 1}
                   aria-label="تقليل الكمية"
-                  className="grid size-9 place-items-center rounded-full text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
+                  className="grid size-11 place-items-center rounded-full text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
                 >
                   <Minus className="size-4" aria-hidden="true" />
                 </button>
@@ -428,7 +428,7 @@ export function ProductPurchase({
                   }
                   disabled={effectiveQuantity >= maxQuantity}
                   aria-label="زيادة الكمية"
-                  className="grid size-9 place-items-center rounded-full text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
+                  className="grid size-11 place-items-center rounded-full text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
                 >
                   <Plus className="size-4" aria-hidden="true" />
                 </button>
@@ -440,7 +440,7 @@ export function ProductPurchase({
                 disabled={!canAddToCart}
                 className={buttonVariants({
                   size: "lg",
-                  className: "flex-1",
+                  className: "sm:flex-1",
                 })}
               >
                 <ShoppingBag className="size-5" aria-hidden="true" />
