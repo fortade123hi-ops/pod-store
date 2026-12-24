@@ -41,7 +41,7 @@ const FIELD_IDS: Record<TrackField, string> = {
 };
 
 const inputClass =
-  "h-12 w-full rounded-2xl border border-border bg-background px-4 text-sm text-foreground shadow-sm transition-colors placeholder:text-muted-foreground/70 focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-invalid:border-danger aria-invalid:focus-visible:outline-danger";
+  "h-12 w-full rounded-2xl border border-border bg-background px-4 text-base text-foreground shadow-sm transition-colors placeholder:text-muted-foreground/70 focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-invalid:border-danger aria-invalid:focus-visible:outline-danger sm:text-sm";
 
 const labelClass = "mb-1.5 block text-sm font-bold text-foreground";
 const hintClass = "mt-1.5 text-xs leading-5 text-muted-foreground";
