@@ -375,6 +375,7 @@ export type Database = {
           remaining_amount: number;
           payment_reference: string | null;
           deposit_verified_at: string | null;
+          tracking_number: string | null;
           customer_name: string;
           customer_phone: string;
           city: string;
@@ -400,6 +401,7 @@ export type Database = {
           remaining_amount?: number;
           payment_reference?: string | null;
           deposit_verified_at?: string | null;
+          tracking_number?: string | null;
           customer_name: string;
           customer_phone: string;
           city: string;
@@ -425,6 +427,7 @@ export type Database = {
           remaining_amount?: number;
           payment_reference?: string | null;
           deposit_verified_at?: string | null;
+          tracking_number?: string | null;
           customer_name?: string;
           customer_phone?: string;
           city?: string;
