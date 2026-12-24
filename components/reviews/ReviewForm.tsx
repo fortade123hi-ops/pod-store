@@ -43,10 +43,10 @@ const RATING_LABELS: Record<number, string> = {
 };
 
 const inputClass =
-  "h-12 w-full rounded-2xl border border-border bg-background px-4 text-sm text-foreground shadow-sm transition-colors placeholder:text-muted-foreground/70 focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-invalid:border-danger aria-invalid:focus-visible:outline-danger";
+  "h-12 w-full rounded-2xl border border-border bg-background px-4 text-base text-foreground shadow-sm transition-colors placeholder:text-muted-foreground/70 focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-invalid:border-danger aria-invalid:focus-visible:outline-danger sm:text-sm";
 
 const textareaClass =
-  "min-h-32 w-full rounded-2xl border border-border bg-background px-4 py-3 text-sm leading-7 text-foreground shadow-sm transition-colors placeholder:text-muted-foreground/70 focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-invalid:border-danger aria-invalid:focus-visible:outline-danger";
+  "min-h-32 w-full rounded-2xl border border-border bg-background px-4 py-3 text-base leading-7 text-foreground shadow-sm transition-colors placeholder:text-muted-foreground/70 focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-invalid:border-danger aria-invalid:focus-visible:outline-danger sm:text-sm";
 
 const labelClass = "mb-1.5 block text-sm font-bold text-foreground";
 
@@ -217,7 +217,7 @@ export function ReviewForm({
                 onClick={() => handleRating(value)}
                 aria-label={`${value} من 5 نجوم`}
                 aria-pressed={rating === value}
-                className="rounded-xl p-1.5 text-warning transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                className="rounded-xl p-2 text-warning transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 <Star
                   className={cn(
