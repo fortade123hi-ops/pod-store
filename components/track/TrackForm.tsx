@@ -147,6 +147,21 @@ function TrackResultCard({ order }: { order: TrackedOrder }) {
             </dd>
           </div>
         </dl>
+
+        {order.trackingNumber ? (
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand/20 bg-brand-soft/50 px-4 py-3">
+            <p className="flex items-center gap-2 text-sm font-bold text-foreground">
+              <Truck className="size-4 shrink-0 text-brand" aria-hidden="true" />
+              رقم الشحنة / التتبع
+            </p>
+            <p
+              dir="ltr"
+              className="select-all break-all text-start font-mono text-sm font-extrabold text-foreground"
+            >
+              {order.trackingNumber}
+            </p>
+          </div>
+        ) : null}
       </header>
 
       <section
