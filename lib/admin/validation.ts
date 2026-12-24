@@ -396,6 +396,15 @@ export const orderUpdateSchema = z.object({
     .string()
     .trim()
     .max(2000, "الملاحظات أطول من المسموح (2000 حرف كحد أقصى)."),
+  tracking_number: z
+    .string()
+    .trim()
+    .max(100, "رقم الشحنة أطول من المسموح (100 حرف كحد أقصى).")
+    .refine(
+      (value) => !/[\u0000-\u001f\u007f]/.test(value),
+      "أدخل رقم شحنة صحيحاً دون رموز تحكم.",
+    )
+    .transform((value) => (value === "" ? null : value)),
 });
 
 /* ------------------------------------------------------------------ */

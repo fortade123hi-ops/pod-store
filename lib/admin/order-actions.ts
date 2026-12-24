@@ -79,6 +79,7 @@ export async function verifyDepositAction(formData: FormData): Promise<void> {
 
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
+  revalidatePath("/admin/reports");
   revalidatePath(`/admin/orders/${orderId}`);
 }
 
@@ -105,6 +106,7 @@ export async function updateOrderAction(
     status: readString(formData, "status"),
     payment_status: readString(formData, "payment_status"),
     admin_notes: readString(formData, "admin_notes"),
+    tracking_number: readString(formData, "tracking_number"),
   });
 
   if (!parsed.success) {
@@ -115,7 +117,8 @@ export async function updateOrderAction(
     };
   }
 
-  const { order_id, status, payment_status, admin_notes } = parsed.data;
+  const { order_id, status, payment_status, admin_notes, tracking_number } =
+    parsed.data;
   const nextNotes = admin_notes === "" ? null : admin_notes;
 
   let previousOrder: {
@@ -124,6 +127,7 @@ export async function updateOrderAction(
     status: OrderStatus;
     payment_status: PaymentStatus;
     admin_notes: string | null;
+    tracking_number: string | null;
   } | null = null;
 
   try {
@@ -131,7 +135,7 @@ export async function updateOrderAction(
     const { data: existingOrder } = await supabase
       .from("orders")
       .select(
-        "order_number, customer_name, status, payment_status, admin_notes",
+        "order_number, customer_name, status, payment_status, admin_notes, tracking_number",
       )
       .eq("id", order_id)
       .maybeSingle();
@@ -143,6 +147,7 @@ export async function updateOrderAction(
         status,
         payment_status,
         admin_notes: nextNotes,
+        tracking_number,
       })
       .eq("id", order_id)
       .select("id");
@@ -183,6 +188,9 @@ export async function updateOrderAction(
     if ((previousOrder.admin_notes ?? null) !== nextNotes) {
       orderChanges.push("• الملاحظات الداخلية: تم التحديث");
     }
+    if ((previousOrder.tracking_number ?? null) !== tracking_number) {
+      orderChanges.push("• رقم الشحنة/التتبع: تم التحديث");
+    }
   }
   if (orderChanges.length > 0) {
     const orderAlert = {
@@ -200,6 +208,7 @@ export async function updateOrderAction(
 
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
+  revalidatePath("/admin/reports");
   revalidatePath(`/admin/orders/${order_id}`);
 
   return { status: "success", message: "تم حفظ تحديثات الطلب بنجاح." };

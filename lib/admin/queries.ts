@@ -31,7 +31,7 @@ type AdminSupabase = ReturnType<typeof createAdminClient>;
 
 /* Explicit column lists (avoid `select("*")` payload bloat). */
 const ORDER_COLUMNS =
-  "id, order_number, user_id, status, payment_method, payment_status, currency, subtotal, shipping_fee, discount_total, total, deposit_amount, remaining_amount, payment_reference, deposit_verified_at, customer_name, customer_phone, city, address_line, notes, admin_notes, created_at, updated_at";
+  "id, order_number, user_id, status, payment_method, payment_status, currency, subtotal, shipping_fee, discount_total, total, deposit_amount, remaining_amount, payment_reference, deposit_verified_at, tracking_number, customer_name, customer_phone, city, address_line, notes, admin_notes, created_at, updated_at";
 const ORDER_ITEM_COLUMNS =
   "id, order_id, kind, product_id, variant_id, design_id, product_title, garment_type, color_name, color_hex, size, quantity, unit_price, line_total, print_file_path, design_snapshot, created_at";
 const ORDER_ITEM_FILE_COLUMNS =
@@ -113,6 +113,7 @@ export async function listAdminOrders(
       query = query.or(
         [
           "order_number",
+          "tracking_number",
           "customer_name",
           "customer_phone",
           "city",
