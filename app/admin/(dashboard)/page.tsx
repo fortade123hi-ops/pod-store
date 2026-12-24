@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import {
   ArrowLeft,
+  BarChart3,
   CircleCheck,
   ClipboardList,
   LayoutDashboard,
@@ -124,6 +125,13 @@ async function OverviewContent() {
           >
             <ClipboardList className="size-4" aria-hidden="true" />
             إدارة الطلبات
+          </Link>
+          <Link
+            href="/admin/reports"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <BarChart3 className="size-4" aria-hidden="true" />
+            التقارير
           </Link>
           <Link
             href="/admin/products/new"
