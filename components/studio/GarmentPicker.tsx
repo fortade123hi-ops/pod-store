@@ -60,7 +60,7 @@ export function GarmentPicker({
                 />
                 <span
                   className={cn(
-                    "flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2.5 text-sm font-bold transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand",
+                    "flex min-h-11 items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2.5 text-sm font-bold transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand",
                     checked
                       ? "border-foreground bg-foreground text-background"
                       : "border-border bg-background hover:border-foreground/40",
@@ -170,7 +170,7 @@ export function GarmentPicker({
                   <span
                     dir="ltr"
                     className={cn(
-                      "grid h-10 min-w-12 place-items-center rounded-2xl border-2 px-3 text-sm font-bold transition-colors peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand",
+                      "grid h-11 min-w-12 place-items-center rounded-2xl border-2 px-3 text-sm font-bold transition-colors peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand",
                       available
                         ? "border-border bg-background hover:border-foreground/40"
                         : "border-dashed border-border bg-muted text-muted-foreground/60 line-through",
