@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
+import { recordAdminAudit } from "@/lib/admin/audit";
 import { ADMIN_SESSION_EXPIRED_MESSAGE, getAdminUser } from "@/lib/admin/auth";
 import type { AdminActionState } from "@/lib/admin/types";
 import { firstFieldErrors, settingsFormSchema } from "@/lib/admin/validation";
@@ -254,6 +255,16 @@ export async function updateSettingsAction(
       );
     }
   }
+  recordAdminAudit(admin, {
+    action: "settings.update",
+    entityType: "store_settings",
+    entityId: "1",
+    summary:
+      settingsChanges.length > 0
+        ? `تحديث إعدادات المتجر: ${settingsChanges.join(" ")}`
+        : "حفظ إعدادات المتجر (بدون تغييرات)",
+  });
+
   if (settingsChanges.length > 0) {
     const settingsAlert = {
       icon: "⚙️",
