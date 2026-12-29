@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { recordAdminAudit } from "@/lib/admin/audit";
 import { ADMIN_SESSION_EXPIRED_MESSAGE, getAdminUser } from "@/lib/admin/auth";
 import {
   parseInteger,
@@ -266,6 +267,13 @@ export async function createProductAction(
     return { status: "error", message: GENERIC_ERROR };
   }
 
+  recordAdminAudit(admin, {
+    action: "product.create",
+    entityType: "product",
+    entityId: createdId,
+    summary: `إضافة منتج «${parsed.data.title}» (${parsed.data.slug})`,
+  });
+
   runAfterResponse(() =>
     notifyStoreChange({
       icon: "➕",
@@ -466,6 +474,17 @@ export async function updateProductAction(
       );
     }
   }
+  recordAdminAudit(admin, {
+    action: "product.update",
+    entityType: "product",
+    entityId: productId,
+    summary: `تعديل المنتج «${nextProduct.title}»${
+      productChanges.length > 0
+        ? `: ${productChanges.join(" ")}`
+        : " (بدون تغييرات)"
+    }`,
+  });
+
   runAfterResponse(() =>
     notifyStoreChange({
       icon: "✏️",
@@ -567,6 +586,13 @@ export async function deleteProductAction(
       message: "تعذر حذف المنتج. يرجى المحاولة مرة أخرى.",
     };
   }
+
+  recordAdminAudit(admin, {
+    action: "product.delete",
+    entityType: "product",
+    entityId: productId,
+    summary: `حذف منتج «${productTitle}»`,
+  });
 
   runAfterResponse(() =>
     notifyStoreChange({
@@ -692,6 +718,13 @@ export async function saveColorAction(
     return { status: "error", message: GENERIC_ERROR };
   }
 
+  recordAdminAudit(admin, {
+    action: "product_color.save",
+    entityType: "product_color",
+    entityId: colorId,
+    summary: `${isUpdate ? "تعديل" : "إضافة"} لون «${parsed.data.name}» (${parsed.data.hex_code}) للمنتج «${productTitle}»`,
+  });
+
   runAfterResponse(() =>
     notifyStoreChange({
       icon: "🎨",
@@ -775,6 +808,13 @@ export async function deleteColorAction(
       message: "تعذر حذف اللون. يرجى المحاولة مرة أخرى.",
     };
   }
+
+  recordAdminAudit(admin, {
+    action: "product_color.delete",
+    entityType: "product_color",
+    entityId: colorId,
+    summary: `حذف لون «${colorName}» من المنتج «${productTitle}»`,
+  });
 
   runAfterResponse(() =>
     notifyStoreChange({
@@ -977,6 +1017,17 @@ export async function saveVariantsAction(
     return { status: "error", message: GENERIC_ERROR };
   }
 
+  recordAdminAudit(admin, {
+    action: "variants.save",
+    entityType: "product",
+    entityId: productId,
+    summary: `تحديث المتغيرات والمخزون للمنتج «${productTitle}»${
+      variantChanges.length > 0 || removedVariants.length > 0
+        ? `: ${[...variantChanges, ...removedVariants].join(" ")}`
+        : " (بدون تغييرات)"
+    }`,
+  });
+
   if (variantChanges.length > 0 || removedVariants.length > 0) {
     const variantAlert = {
       icon: "📦",
@@ -1071,6 +1122,7 @@ export async function addVariantAction(
   const { product_id, color_id, size, ...values } = parsed.data;
   let productTitle = "منتج";
   let colorName = "لون";
+  let variantId: string | null = null;
 
   try {
     const supabase = createAdminClient();
@@ -1118,6 +1170,7 @@ export async function addVariantAction(
     if (!data) {
       return { status: "error", message: GENERIC_ERROR };
     }
+    variantId = data.id;
     const [productRes, colorRes] = await Promise.all([
       supabase.from("products").select("title").eq("id", product_id).maybeSingle(),
       supabase.from("product_colors").select("name").eq("id", color_id).maybeSingle(),
@@ -1128,6 +1181,13 @@ export async function addVariantAction(
     console.error("[admin/products] add variant threw:", error);
     return { status: "error", message: GENERIC_ERROR };
   }
+
+  recordAdminAudit(admin, {
+    action: "variant.add",
+    entityType: "product_variant",
+    entityId: variantId,
+    summary: `إضافة متغير (${colorName} — ${size}) بكمية ${values.stock_quantity} للمنتج «${productTitle}»`,
+  });
 
   runAfterResponse(() =>
     notifyStoreChange({
@@ -1246,6 +1306,13 @@ export async function saveProductImageAction(
     console.error("[admin/products] save product image threw:", error);
     return { status: "error", message: GENERIC_ERROR };
   }
+
+  recordAdminAudit(admin, {
+    action: "product_image.save",
+    entityType: "product_image",
+    entityId: imageId,
+    summary: `${isUpdate ? "تعديل" : "إضافة"} صورة للمنتج «${productTitle}»${parsed.data.alt ? ` — ${parsed.data.alt}` : ""}`,
+  });
 
   runAfterResponse(() =>
     notifyStoreChange({
@@ -1419,6 +1486,12 @@ export async function uploadProductImageAction(
     return { status: "error", message: IMAGE_UPLOAD_FAILED_MESSAGE };
   }
 
+  recordAdminAudit(admin, {
+    action: "product_image.upload",
+    entityType: "product_image",
+    summary: `رفع صورة جديدة للمنتج «${productTitle}»${parsed.data.alt ? ` — ${parsed.data.alt}` : ""}`,
+  });
+
   runAfterResponse(() =>
     notifyStoreChange({
       icon: "🖼",
@@ -1514,6 +1587,13 @@ export async function deleteProductImageAction(
       message: "تعذر حذف الصورة. يرجى المحاولة مرة أخرى.",
     };
   }
+
+  recordAdminAudit(admin, {
+    action: "product_image.delete",
+    entityType: "product_image",
+    entityId: imageId,
+    summary: `حذف صورة من المنتج «${productTitle}»`,
+  });
 
   runAfterResponse(() =>
     notifyStoreChange({
