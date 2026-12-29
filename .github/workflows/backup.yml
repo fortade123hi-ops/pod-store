@@ -1,0 +1,166 @@
+name: Encrypted nightly backup
+
+on:
+  schedule:
+    # 23:00 UTC = 02:00 Damascus (Syria is UTC+3 year-round)
+    - cron: "0 23 * * *"
+  # Allows taking an encrypted backup immediately from the Actions tab.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: encrypted-nightly-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Back up database and Storage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check required secrets
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          missing=0
+          for name in SUPABASE_DB_URL SUPABASE_SERVICE_ROLE_KEY NEXT_PUBLIC_SUPABASE_URL BACKUP_ENCRYPTION_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Repository secret $name is not set."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          echo "All required repository secrets are set."
+
+      - name: Install PostgreSQL 17 client
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl gnupg
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+          /usr/lib/postgresql/17/bin/psql --version
+
+      - name: Prepare workspace
+        id: meta
+        run: |
+          set -euo pipefail
+          umask 077
+          stamp="$(TZ=Asia/Damascus date +%Y%m%d-%H%M%S)"
+          echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
+          echo "archive=stylek-backup-${stamp}.tar.gz" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/backup-work" "$RUNNER_TEMP/backup-out"
+
+      - name: Dump database (public schema)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          /usr/lib/postgresql/17/bin/pg_dump \
+            --dbname="$SUPABASE_DB_URL" \
+            --format=custom \
+            --schema=public \
+            --no-owner \
+            --no-privileges \
+            --compress=6 \
+            --file="$RUNNER_TEMP/backup-work/database.dump"
+          echo "Database dump created: $(stat -c%s "$RUNNER_TEMP/backup-work/database.dump") bytes."
+
+      - name: Export Supabase Auth accounts
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          PSQL=/usr/lib/postgresql/17/bin/psql
+          "$PSQL" "$SUPABASE_DB_URL" --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only --no-align \
+            --command="select jsonb_pretty(coalesce(jsonb_agg(to_jsonb(u) order by u.created_at), '[]'::jsonb)) from auth.users u" \
+            > "$RUNNER_TEMP/backup-work/auth_users.json"
+          "$PSQL" "$SUPABASE_DB_URL" --no-psqlrc --set=ON_ERROR_STOP=1 --tuples-only --no-align \
+            --command="select jsonb_pretty(coalesce(jsonb_agg(to_jsonb(i) order by i.created_at), '[]'::jsonb)) from auth.identities i" \
+            > "$RUNNER_TEMP/backup-work/auth_identities.json"
+          echo "Auth accounts exported (encrypted inside the archive)."
+
+      - name: Download Storage objects
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 scripts/backup/download_storage.py "$RUNNER_TEMP/backup-work"
+
+      - name: Create, encrypt and verify archive
+        id: encrypt
+        env:
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+          ARCHIVE: ${{ steps.meta.outputs.archive }}
+        run: |
+          set -euo pipefail
+          umask 077
+          WORK="$RUNNER_TEMP/backup-work"
+          OUT="$RUNNER_TEMP/backup-out"
+          (
+            cd "$WORK"
+            find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS
+          )
+          tar -czf "$OUT/$ARCHIVE" -C "$WORK" .
+          plain_sha="$(sha256sum "$OUT/$ARCHIVE" | awk '{print $1}')"
+          printf '%s' "$BACKUP_ENCRYPTION_KEY" | gpg --batch --yes --quiet \
+            --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 \
+            --s2k-mode 3 --s2k-count 65011712 --s2k-digest-algo SHA512 \
+            --output "$OUT/$ARCHIVE.gpg" "$OUT/$ARCHIVE"
+          decrypted_sha="$(printf '%s' "$BACKUP_ENCRYPTION_KEY" | gpg --batch --yes --quiet \
+            --pinentry-mode loopback --passphrase-fd 0 \
+            --decrypt "$OUT/$ARCHIVE.gpg" | sha256sum | awk '{print $1}')"
+          if [ "$plain_sha" != "$decrypted_sha" ]; then
+            echo "::error::Encrypted backup failed round-trip verification."
+            exit 1
+          fi
+          rm -f "$OUT/$ARCHIVE"
+          (cd "$OUT" && sha256sum "$ARCHIVE.gpg" > "$ARCHIVE.gpg.sha256")
+          echo "Created and verified encrypted backup archive ($(stat -c%s "$OUT/$ARCHIVE.gpg") bytes)."
+
+      - name: Upload encrypted backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: stylek-backup-${{ steps.meta.outputs.stamp }}
+          path: |
+            ${{ runner.temp }}/backup-out/${{ steps.meta.outputs.archive }}.gpg
+            ${{ runner.temp }}/backup-out/${{ steps.meta.outputs.archive }}.gpg.sha256
+          retention-days: 90
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Write run summary
+        if: success()
+        run: |
+          set -euo pipefail
+          {
+            echo "### Encrypted backup completed"
+            echo ""
+            echo "- Archive: \`${{ steps.meta.outputs.archive }}.gpg\`"
+            echo "- Artifact retention: 90 days"
+            echo "- Database dump: $(stat -c%s "$RUNNER_TEMP/backup-work/database.dump") bytes (public schema)"
+            echo "- Auth accounts exported: $(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$RUNNER_TEMP/backup-work/auth_users.json")"
+            echo "- Storage objects: $(python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); print(m["total_objects"])' "$RUNNER_TEMP/backup-work/storage_manifest.json")"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove plaintext staging files
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/backup-work" "$RUNNER_TEMP/backup-out"
