@@ -88,11 +88,19 @@ function hashIdentifier(scope: Scope, value: string): string | null {
 }
 
 /**
- * Best-effort client IP from proxy headers. On Render the right-most
- * `X-Forwarded-For` entry is the address observed by the edge proxy (a
- * client-supplied prefix cannot spoof it); `X-Real-IP` is the fallback.
+ * Best-effort client IP from proxy headers.
+ *
+ * Production traffic reaches Render through Cloudflare, which sets the
+ * single-value `CF-Connecting-IP` header to the client address. Render's own
+ * proxy appends Cloudflare edge addresses to `X-Forwarded-For`, so the
+ * right-most XFF entry is shared by many visitors; use XFF (right-most
+ * entry) and `X-Real-IP` only as fallbacks when the Cloudflare header is
+ * absent.
  */
 export function getClientIpFromHeaders(headerList: Headers): string {
+  const cfConnectingIp = headerList.get("cf-connecting-ip")?.trim();
+  if (cfConnectingIp) return cfConnectingIp.slice(0, 64);
+
   const forwarded = headerList.get("x-forwarded-for");
   if (forwarded) {
     const parts = forwarded
