@@ -3,6 +3,10 @@
 import { redirect } from "next/navigation";
 import type { AdminActionState } from "@/lib/admin/types";
 import { adminLoginSchema, firstFieldErrors } from "@/lib/admin/validation";
+import {
+  RATE_LIMIT_MESSAGES,
+  checkAdminLoginRateLimit,
+} from "@/lib/security/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { notifyStoreChange } from "@/lib/telegram/activity";
 import { runAfterResponse } from "@/lib/utils/after";
@@ -32,6 +36,11 @@ export async function loginAction(
       message: "يرجى تصحيح الحقول المحددة.",
       fieldErrors: firstFieldErrors(parsed.error),
     };
+  }
+
+  const limit = await checkAdminLoginRateLimit({ email: parsed.data.email });
+  if (!limit.allowed) {
+    return { status: "error", message: RATE_LIMIT_MESSAGES.adminLogin };
   }
 
   let outcome: "ok" | "invalid" | "forbidden" | "unexpected" = "unexpected";
