@@ -180,6 +180,50 @@ After a restore, run the migrations that are newer than the dump (if any), regen
 
 ---
 
+## Security & operations
+
+### Rate limiting
+
+Public forms and auth endpoints are protected by DB-backed fixed-window rate limiting (`supabase/migrations/0010_rate_limits.sql`, helper `lib/security/rate-limit.ts`). Each check calls the `consume_rate_limit(p_bucket, p_identifier, p_limit, p_window_seconds)` RPC (SECURITY DEFINER) against `public.rate_limits`; the table has RLS enabled, no privileges for `anon`/`authenticated`, and `service_role` only. Identifiers (client IP, phone, email, order number) are HMAC-SHA256 hashed with a server-only pepper (`RATE_LIMIT_SALT`, falling back to `SUPABASE_SERVICE_ROLE_KEY`) before they reach the database, so raw personal data is never stored in `rate_limits`. Old rows are purged opportunistically by the RPC. The limiter is best-effort and **fails open**: if the RPC or Supabase is unavailable, the request proceeds and only the bucket name + error code are logged.
+
+| Endpoint / action | Bucket(s) | Limit |
+| --- | --- | --- |
+| Checkout (`placeOrderAction`) | `checkout_ip` / `checkout_phone` | 10 / 10 min per IP, 5 / 30 min per phone |
+| Contact form | `contact_ip` / `contact_email` | 5 / 10 min per IP, 3 / 30 min per email |
+| Product reviews | `review_ip` | 5 / 10 min per IP |
+| Order tracking | `track_ip` / `track_order` | 10 / 10 min per IP, 10 / 15 min per order number |
+| Admin login | `admin_login_ip` / `admin_login_email` | 10 / 15 min per IP, 8 / 15 min per email |
+| MCP auth failures (`/api/mcp`) | `mcp_auth_fail_ip` | 20 / 10 min per IP |
+| Report auth failures (`/api/reports/telegram`) | `report_auth_fail_ip` | 20 / 10 min per IP |
+
+Exceeding a limit shows an Arabic "too many attempts" message on forms (returned as a normal action error, so valid submissions below the threshold still work). `/api/mcp` and `/api/reports/telegram` answer invalid keys with `401` until the IP threshold, then `429` with `Retry-After` and `WWW-Authenticate`; valid keys (and unconfigured `503` responses) are never rate limited. The client IP is the right-most `X-Forwarded-For` entry (Render's edge proxy appends it) with `X-Real-IP` as fallback.
+
+### Audit log
+
+All admin dashboard and MCP write operations are recorded in `public.admin_audit_log` (`supabase/migrations/0011_admin_audit_log.sql`) — actor (`admin` or `mcp`, name/email/id), action, entity type/id, short summary and time. Writes go through `lib/admin/audit.ts` (`recordAdminAudit` / `recordMcpAudit`) after the mutation succeeds; the insert is best-effort and non-blocking, and a failure is only logged, never returned to the user. Failed or unauthorized mutations are not logged.
+
+The table has RLS enabled and no `anon`/`authenticated` privileges (service role only). Read it newest-first at **`/admin/audit`** (`سجل النشاط` in the admin sidebar), 50 entries per page; the page requires an admin session like every other `/admin` page. Covered actions:
+
+- Products: create, update, delete; colours save/delete; variants save/add; product image save/upload/delete.
+- Orders: status/payment/notes update, deposit verification.
+- Reviews: approve, reject, delete.
+- Store settings update; studio pattern create/update/delete.
+- MCP mutations (`mcp.` prefix): product create/update, colour save, variant add/update, product image upload/delete, order update, settings update, contact-message update.
+
+### Security headers
+
+`next.config.ts` disables `X-Powered-By` (`poweredByHeader: false`) and adds on every route (`/:path*`):
+
+| Header | Value |
+| --- | --- |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` |
+| `X-Content-Type-Options` | `nosniff` |
+| `X-Frame-Options` | `DENY` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
+
+---
+
 ## MCP server (manage the store from AI apps)
 
 The store exposes a stateless [Model Context Protocol](https://modelcontextprotocol.io) endpoint over Streamable HTTP so AI apps (Claude Desktop, Cursor, …) can read and manage the live store.
@@ -275,6 +319,7 @@ Nothing in this repo contains secrets; keys never pass through any assistant or 
    3. `supabase/migrations/0003_rls.sql` (row level security)
    4. `supabase/migrations/0004_storage.sql` (storage buckets + policies)
    5. `supabase/migrations/0005_grants.sql` (API role table/sequence/function grants)
+   - Then apply the later migrations in order: `0006_perf_indexes.sql`, `0007_sham_cash.sql`, `0008_studio_patterns.sql`, `0009_order_tracking.sql`, `0010_rate_limits.sql` (rate limiting) and `0011_admin_audit_log.sql` (audit log).
 3. **Seed development data** *(optional, dev only)*: run `supabase/seed.sql` — 2 customizable blanks + 3 ready-made products with colors and S–XXL variants/stock.
 4. **Enable anonymous sign-ins**: *Authentication → Sign In / Providers* → enable **Anonymous sign-ins**. Guests then get a silent `auth.uid()` for the design studio and file uploads without creating an account.
 5. **Create your admin user**: *Authentication → Users → Add user* (email + password, auto-confirm). Then in SQL Editor promote it:
@@ -308,6 +353,7 @@ Nothing in this repo contains secrets; keys never pass through any assistant or 
 | `TELEGRAM_BOT_TOKEN` | **server only** | Telegram bot token from @BotFather for the MCP Telegram tools; never logged or returned |
 | `TELEGRAM_CHAT_ID` | **server only** | Numeric chat id that receives Telegram reports/messages from the MCP tools |
 | `REPORT_CRON_KEY` | **server only** | Shared secret for `POST /api/reports/telegram` (sent by the daily GitHub Actions workflow) |
+| `RATE_LIMIT_SALT` | **server only** | Optional HMAC pepper for rate-limit identifiers (`rate_limits` never stores raw IPs/phones/emails); falls back to `SUPABASE_SERVICE_ROLE_KEY` when empty |
 
 > **GitHub Actions-only secrets** (not Render env vars): `SUPABASE_DB_URL` (session pooler URI) and `BACKUP_ENCRYPTION_KEY` are used by the nightly backup workflow; `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL` and `REPORT_CRON_KEY` are reused there as GitHub repository secrets. See [Backups & disaster recovery](#backups--disaster-recovery).
 
@@ -376,6 +422,7 @@ pod-store/
 │        ├─ page.tsx             # Overview KPIs, settings summary, latest orders, low stock
 │        ├─ orders/page.tsx · orders/[id]/page.tsx    # COD orders list + detail/inspection/update
 │        ├─ products/page.tsx · products/new/page.tsx · products/[id]/page.tsx  # catalog & inventory mgmt
+│        ├─ audit/page.tsx       # Admin/MCP mutation audit trail (newest first, paginated)
 │        └─ settings/page.tsx    # Store settings (rate, shipping, free threshold, WhatsApp, COD)
 ├─ components/
 │  ├─ ui/                        # Container, buttonVariants
@@ -401,11 +448,12 @@ pod-store/
 │  ├─ contact/                   # types, Zod validation, submitContactMessageAction (inserts contact_messages)
 │  ├─ mcp/                       # auth (constant-time key check), server (McpServer tools), store (service-role reads/writes), helpers
 │  ├─ telegram/                  # client (Bot API sendMessage/getMe), report (site health + orders/stock/messages report formatting), notifications (instant order/message alerts), auth (report key)
-│  └─ admin/                     # auth (getAdminUser/requireAdminPage), auth-actions, queries (orders/products/settings + signed URLs), product-actions, order-actions, settings-actions, validation, format, types, styles
+│  ├─ security/                  # rate-limit.ts (HMAC-keyed DB fixed-window limiter + per-action rules/messages)
+│  └─ admin/                     # auth (getAdminUser/requireAdminPage), auth-actions, queries (orders/products/settings + signed URLs), audit (best-effort writer), audit-queries, product-actions, order-actions, settings-actions, validation, format, types, styles
 ├─ types/
 │  ├─ database.ts                # public schema types (hand-written now, CLI-generated later)
 ├─ supabase/
-│  ├─ migrations/0001_schema.sql … 0005_grants.sql
+│  ├─ migrations/0001_schema.sql … 0011_admin_audit_log.sql
 │  └─ seed.sql
 ├─ proxy.ts                      # Next 16 session refresh entry point
 ├─ next.config.ts · tsconfig.json · eslint.config.mjs · package.json
