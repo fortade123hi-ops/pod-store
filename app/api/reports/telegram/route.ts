@@ -1,3 +1,4 @@
+import { checkReportAuthFailureRateLimit } from "@/lib/security/rate-limit";
 import { authenticateReportRequest } from "@/lib/telegram/auth";
 import { sendStoreReportToTelegram } from "@/lib/telegram/report";
 
@@ -30,6 +31,17 @@ export async function POST(request: Request): Promise<Response> {
     if (auth.reason === "not_configured") {
       console.error("[reports] REPORT_CRON_KEY is not set; refusing request.");
       return jsonError(503, "Report endpoint is not configured.");
+    }
+    const limit = await checkReportAuthFailureRateLimit(request.headers);
+    if (!limit.allowed) {
+      return jsonError(
+        429,
+        "Too many failed authentication attempts. Please try again later.",
+        {
+          "Retry-After": String(limit.retryAfterSeconds),
+          "WWW-Authenticate": 'Bearer realm="stylek-reports"',
+        },
+      );
     }
     return jsonError(401, "Unauthorized: missing or invalid report key.", {
       "WWW-Authenticate": 'Bearer realm="stylek-reports"',
