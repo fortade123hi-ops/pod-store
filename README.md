@@ -117,6 +117,69 @@ Environment variables to set in *Render → Environment* before the first build 
 
 ---
 
+## Backups & disaster recovery
+
+The repository is **public**, so only GPG-encrypted backups are ever uploaded. Never commit a decrypted backup, database dump, Storage file, backup passphrase or `SUPABASE_DB_URL`.
+
+### How backups work
+
+`.github/workflows/backup.yml` (**Encrypted nightly backup**, `workflow_dispatch` enabled) runs every day at **02:00 Damascus time (23:00 UTC)**. It:
+
+1. Dumps the `public` schema with `pg_dump` 17 (custom format, no owner/privileges) from `SUPABASE_DB_URL` (Supabase session pooler, SSL required).
+2. Exports `auth.users` and `auth.identities` to JSON with `psql` (accounts are not part of the `public` schema dump).
+3. Downloads every object from all Storage buckets (`design-assets`, `design-previews`, `print-files`, `product-images`, `studio-patterns`) with `scripts/backup/download_storage.py`, via the service-role Storage API. It writes `storage_manifest.json` (bucket counts, byte sizes, object paths, SHA-256 and size per object) and `SHA256SUMS` for every archived file (including the database dump and auth exports).
+4. Creates a `.tar.gz` archive, encrypts it with GPG symmetric **AES-256 / SHA-512** using `BACKUP_ENCRYPTION_KEY`, verifies the encrypted file can be decrypted and matches the archive hash, deletes all plaintext working files, and uploads only:
+   - `stylek-backup-<UTC timestamp>.tar.gz.gpg`
+   - `stylek-backup-<UTC timestamp>.tar.gz.gpg.sha256`
+5. Keeps the artifact for **90 days**. Workflow logs and step summaries contain only counts and byte sizes — no object paths, row data, emails, tokens or passphrases.
+
+### Required GitHub Actions secrets
+
+Configure under *GitHub repo → Settings → Secrets and variables → Actions*:
+
+| Secret | Purpose |
+| --- | --- |
+| `SUPABASE_DB_URL` | Supabase **session pooler** connection URI (`postgresql://postgres.<ref>:<password>@<region>.pooler.supabase.com:5432/postgres?sslmode=require`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Service-role key used only to list/download Storage objects |
+| `NEXT_PUBLIC_SUPABASE_URL` | Project URL for the Storage API |
+| `BACKUP_ENCRYPTION_KEY` | Long random passphrase for GPG symmetric encryption |
+| `REPORT_CRON_KEY` | Already used by the daily Telegram report workflow |
+
+Keep the backup passphrase in a password manager or another offline location **outside this repository**. Without it, an artifact cannot be decrypted. Rotating the passphrase only affects future backups; old artifacts still need the old passphrase.
+
+Generate a passphrase locally (for example `python -c "import secrets; print(secrets.token_urlsafe(48))"`), paste it into the GitHub secret, and store the same value in your password manager. Do not echo it into shell history or logs.
+
+### Restore procedure (tested)
+
+Restore into a **new** Supabase project or a temporary local PostgreSQL 17 database, never over the live project while diagnosing. The archive contains `database.dump`, `auth_users.json`, `auth_identities.json`, `storage_manifest.json`, `SHA256SUMS` and the five Storage bucket folders.
+
+1. **Download the artifact** from *Actions → Encrypted nightly backup → latest run → Artifacts* and verify the encrypted file checksum:
+   ```bash
+   sha256sum -c stylek-backup-<timestamp>.tar.gz.gpg.sha256
+   ```
+2. **Decrypt** with GPG (read the passphrase from your password manager or a local file, never put it on the command line):
+   ```bash
+   gpg --batch --yes --pinentry-mode loopback --passphrase-file /path/to/backup-key.txt \
+     --output stylek-backup.tar.gz --decrypt stylek-backup-<timestamp>.tar.gz.gpg
+   ```
+3. **Extract and verify every archived file**:
+   ```bash
+   mkdir restore && tar -xzf stylek-backup.tar.gz -C restore
+   (cd restore && sha256sum -c SHA256SUMS)
+   ```
+4. **Restore the `public` schema** into a fresh PostgreSQL 17 database. On a new Supabase project, make sure the `auth` schema, `auth.users`, `auth.identities`, `auth.uid()` and the `anon` / `authenticated` / `service_role` roles exist (they do in a normal Supabase project), then run:
+   ```bash
+   pg_restore --no-owner --no-privileges --dbname "$TARGET_DATABASE_URL" restore/database.dump
+   ```
+   On a blank local PostgreSQL cluster, pre-create a small `auth` stub (users referenced by FKs, `auth.uid()`) and the `anon` / `authenticated` / `service_role` roles first; the `schema "public" already exists` notice is harmless when restoring over an existing `public` schema. The dump does **not** include Storage objects or Supabase's own `auth` tables — those are supplied by the JSON exports and bucket folders.
+5. **Restore accounts** from `auth_users.json` / `auth_identities.json` when recovering to a new Supabase project (for example via the Admin API or SQL against the new project's `auth` schema, preserving UUIDs so `profiles`, `orders`, `designs` and Storage paths remain linked). Re-check admin role rows in `profiles` afterwards.
+6. **Restore Storage objects** listed in `storage_manifest.json` (the bucket folders mirror the object keys; `print-files`, `product-images` and `studio-patterns` may be empty). Upload each object back to its original bucket/path and verify its SHA-256 against the manifest. Re-apply `0004_storage.sql` bucket policies if the project was rebuilt from scratch.
+7. **Verify**: compare table row counts, enums, functions (`place_order`, `is_admin`, `handle_new_user`, `set_updated_at`), constraints (including `orders_tracking_number_check`), indexes, RLS policies and triggers against the source project. A December 2026 restore test of the live data restored all 16 `public` tables, 4 functions, 13 enums, 39 RLS policies and 10 triggers with matching counts, and all 14 archive checksums matched.
+
+After a restore, run the migrations that are newer than the dump (if any), regenerate types if needed, and point Render's `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` at the recovered project.
+
+---
+
 ## MCP server (manage the store from AI apps)
 
 The store exposes a stateless [Model Context Protocol](https://modelcontextprotocol.io) endpoint over Streamable HTTP so AI apps (Claude Desktop, Cursor, …) can read and manage the live store.
@@ -245,6 +308,8 @@ Nothing in this repo contains secrets; keys never pass through any assistant or 
 | `TELEGRAM_BOT_TOKEN` | **server only** | Telegram bot token from @BotFather for the MCP Telegram tools; never logged or returned |
 | `TELEGRAM_CHAT_ID` | **server only** | Numeric chat id that receives Telegram reports/messages from the MCP tools |
 | `REPORT_CRON_KEY` | **server only** | Shared secret for `POST /api/reports/telegram` (sent by the daily GitHub Actions workflow) |
+
+> **GitHub Actions-only secrets** (not Render env vars): `SUPABASE_DB_URL` (session pooler URI) and `BACKUP_ENCRYPTION_KEY` are used by the nightly backup workflow; `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_SUPABASE_URL` and `REPORT_CRON_KEY` are reused there as GitHub repository secrets. See [Backups & disaster recovery](#backups--disaster-recovery).
 
 ---
 
