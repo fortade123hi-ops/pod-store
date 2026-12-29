@@ -1,6 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { authenticateMcpRequest } from "@/lib/mcp/auth";
 import { createMcpServer } from "@/lib/mcp/server";
+import { checkMcpAuthFailureRateLimit } from "@/lib/security/rate-limit";
 
 /**
  * Stateless Streamable HTTP MCP endpoint for managing the store from AI apps
@@ -32,6 +33,17 @@ export async function POST(request: Request): Promise<Response> {
     if (auth.reason === "not_configured") {
       console.error("[mcp] MCP_API_KEY is not set; refusing request.");
       return jsonError(503, "MCP endpoint is not configured.");
+    }
+    const limit = await checkMcpAuthFailureRateLimit(request.headers);
+    if (!limit.allowed) {
+      return jsonError(
+        429,
+        "Too many failed authentication attempts. Please try again later.",
+        {
+          "Retry-After": String(limit.retryAfterSeconds),
+          "WWW-Authenticate": 'Bearer realm="stylek-mcp"',
+        },
+      );
     }
     return jsonError(401, "Unauthorized: missing or invalid API key.", {
       "WWW-Authenticate": 'Bearer realm="stylek-mcp"',
