@@ -2,6 +2,10 @@
 
 import { isAleppoCity } from "@/lib/constants";
 import { normalizePhone } from "@/lib/format";
+import {
+  RATE_LIMIT_MESSAGES,
+  checkTrackRateLimit,
+} from "@/lib/security/rate-limit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { TrackOrderResult } from "@/lib/track/types";
 import {
@@ -45,6 +49,13 @@ export async function trackOrderAction(
       message: "يرجى تصحيح الحقول المحددة أدناه.",
       fieldErrors: extractTrackFieldErrors(parsed.error),
     };
+  }
+
+  const limit = await checkTrackRateLimit({
+    orderNumber: parsed.data.order_number,
+  });
+  if (!limit.allowed) {
+    return { status: "error", message: RATE_LIMIT_MESSAGES.track };
   }
 
   let supabase: ReturnType<typeof createAdminClient>;
