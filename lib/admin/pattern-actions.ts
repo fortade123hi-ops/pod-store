@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
+import { recordAdminAudit } from "@/lib/admin/audit";
 import { ADMIN_SESSION_EXPIRED_MESSAGE, getAdminUser } from "@/lib/admin/auth";
 import type { AdminActionState } from "@/lib/admin/types";
 import {
@@ -241,6 +242,12 @@ export async function uploadStudioPatternAction(
     return { status: "error", message: PATTERN_UPLOAD_FAILED_MESSAGE };
   }
 
+  recordAdminAudit(admin, {
+    action: "pattern.create",
+    entityType: "studio_pattern",
+    summary: `إضافة نقش «${parsed.data.name}» (${parsed.data.is_active ? "ظاهر في الاستوديو" : "مخفي"})`,
+  });
+
   runAfterResponse(() =>
     notifyStoreChange({
       icon: "🎨",
@@ -320,6 +327,13 @@ export async function updateStudioPatternAction(
     return { status: "error", message: GENERIC_ERROR };
   }
 
+  recordAdminAudit(admin, {
+    action: "pattern.update",
+    entityType: "studio_pattern",
+    entityId: patternId,
+    summary: `تعديل نقش «${parsed.data.name}» (${parsed.data.is_active ? "ظاهر في الاستوديو" : "مخفي"})`,
+  });
+
   runAfterResponse(() =>
     notifyStoreChange({
       icon: "🎨",
@@ -397,6 +411,13 @@ export async function deleteStudioPatternAction(
     console.error("[admin/patterns] delete pattern threw:", error);
     return { status: "error", message: GENERIC_ERROR };
   }
+
+  recordAdminAudit(admin, {
+    action: "pattern.delete",
+    entityType: "studio_pattern",
+    entityId: patternId,
+    summary: `حذف نقش «${deletedName}»`,
+  });
 
   runAfterResponse(() =>
     notifyStoreChange({
