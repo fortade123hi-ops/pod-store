@@ -5,6 +5,10 @@ import {
   extractReviewFieldErrors,
   reviewFormSchema,
 } from "@/lib/reviews/validation";
+import {
+  RATE_LIMIT_MESSAGES,
+  checkReviewRateLimit,
+} from "@/lib/security/rate-limit";
 import { createPublicClient } from "@/lib/supabase/public";
 import { notifyNewReview } from "@/lib/telegram/notifications";
 import { runAfterResponse } from "@/lib/utils/after";
@@ -44,6 +48,11 @@ export async function submitReviewAction(
         : "تعذّر إرسال التقييم. يرجى تحديث الصفحة والمحاولة مرة أخرى.",
       fieldErrors: hasFieldErrors ? fieldErrors : undefined,
     };
+  }
+
+  const limit = await checkReviewRateLimit();
+  if (!limit.allowed) {
+    return { status: "error", message: RATE_LIMIT_MESSAGES.review };
   }
 
   const supabase = createPublicClient();
