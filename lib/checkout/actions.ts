@@ -6,6 +6,10 @@ import { describePlaceOrderError } from "@/lib/checkout/errors";
 import { getCheckoutProvider } from "@/lib/checkout/providers";
 import { placeOrder } from "@/lib/checkout/service";
 import type { PlaceOrderActionResult } from "@/lib/checkout/types";
+import {
+  RATE_LIMIT_MESSAGES,
+  checkCheckoutRateLimit,
+} from "@/lib/security/rate-limit";
 import { notifyNewOrder } from "@/lib/telegram/notifications";
 import { runAfterResponse } from "@/lib/utils/after";
 import {
@@ -51,6 +55,17 @@ export async function placeOrderAction(
       status: "error",
       code: "invalid_cart",
       message: describePlaceOrderError("invalid_cart").message,
+    };
+  }
+
+  const limit = await checkCheckoutRateLimit({
+    phone: parsedForm.data.phone,
+  });
+  if (!limit.allowed) {
+    return {
+      status: "error",
+      code: "rate_limited",
+      message: RATE_LIMIT_MESSAGES.checkout,
     };
   }
 
