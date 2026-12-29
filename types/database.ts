@@ -39,6 +39,45 @@ type TableDef<
 export type Database = {
   public: {
     Tables: {
+      admin_audit_log: TableDef<
+        {
+          id: string;
+          actor_type: string;
+          actor_id: string | null;
+          actor_email: string | null;
+          actor_name: string;
+          action: string;
+          entity_type: string;
+          entity_id: string | null;
+          summary: string;
+          created_at: string;
+        },
+        {
+          id?: string;
+          actor_type: string;
+          actor_id?: string | null;
+          actor_email?: string | null;
+          actor_name: string;
+          action: string;
+          entity_type: string;
+          entity_id?: string | null;
+          summary: string;
+          created_at?: string;
+        },
+        {
+          id?: string;
+          actor_type?: string;
+          actor_id?: string | null;
+          actor_email?: string | null;
+          actor_name?: string;
+          action?: string;
+          entity_type?: string;
+          entity_id?: string | null;
+          summary?: string;
+          created_at?: string;
+        }
+      >;
+
       categories: TableDef<
         {
           id: string;
@@ -710,6 +749,30 @@ export type Database = {
         }
       >;
 
+      rate_limits: TableDef<
+        {
+          bucket: string;
+          identifier: string;
+          window_start: string;
+          count: number;
+          updated_at: string;
+        },
+        {
+          bucket: string;
+          identifier: string;
+          window_start: string;
+          count?: number;
+          updated_at?: string;
+        },
+        {
+          bucket?: string;
+          identifier?: string;
+          window_start?: string;
+          count?: number;
+          updated_at?: string;
+        }
+      >;
+
       reviews: TableDef<
         {
           id: string;
@@ -852,6 +915,15 @@ export type Database = {
     Views: { [_ in never]: never };
 
     Functions: {
+      consume_rate_limit: {
+        Args: {
+          p_bucket: string;
+          p_identifier: string;
+          p_limit: number;
+          p_window_seconds: number;
+        };
+        Returns: Json;
+      };
       is_admin: {
         Args: Record<string, never>;
         Returns: boolean;
