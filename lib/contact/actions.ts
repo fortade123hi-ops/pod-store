@@ -5,6 +5,10 @@ import {
   contactFormSchema,
   extractContactFieldErrors,
 } from "@/lib/contact/validation";
+import {
+  RATE_LIMIT_MESSAGES,
+  checkContactRateLimit,
+} from "@/lib/security/rate-limit";
 import { createPublicClient } from "@/lib/supabase/public";
 import { notifyNewContactMessage } from "@/lib/telegram/notifications";
 import { runAfterResponse } from "@/lib/utils/after";
@@ -40,6 +44,11 @@ export async function submitContactMessageAction(
       message: "يرجى تصحيح الحقول المحددة أدناه.",
       fieldErrors: extractContactFieldErrors(parsed.error),
     };
+  }
+
+  const limit = await checkContactRateLimit({ email: parsed.data.email });
+  if (!limit.allowed) {
+    return { status: "error", message: RATE_LIMIT_MESSAGES.contact };
   }
 
   const supabase = createPublicClient();
