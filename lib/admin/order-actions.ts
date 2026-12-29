@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { recordAdminAudit } from "@/lib/admin/audit";
 import { ADMIN_SESSION_EXPIRED_MESSAGE, getAdminUser } from "@/lib/admin/auth";
 import type { AdminActionState } from "@/lib/admin/types";
 import { firstFieldErrors, orderUpdateSchema } from "@/lib/admin/validation";
@@ -57,6 +58,13 @@ export async function verifyDepositAction(formData: FormData): Promise<void> {
         ledgerError.message,
       );
     }
+
+    recordAdminAudit(admin, {
+      action: "order.verify_deposit",
+      entityType: "order",
+      entityId: orderId,
+      summary: `${verified ? "تأكيد استلام عربون" : "إلغاء تأكيد استلام عربون"} للطلب ${order.order_number}`,
+    });
 
     if (Boolean(order.deposit_verified_at) !== verified) {
       runAfterResponse(() =>
@@ -192,6 +200,17 @@ export async function updateOrderAction(
       orderChanges.push("• رقم الشحنة/التتبع: تم التحديث");
     }
   }
+  recordAdminAudit(admin, {
+    action: "order.update",
+    entityType: "order",
+    entityId: order_id,
+    summary: `تحديث الطلب ${previousOrder?.order_number ?? order_id}${
+      orderChanges.length > 0
+        ? `: ${orderChanges.join(" ")}`
+        : " (بدون تغييرات)"
+    }`,
+  });
+
   if (orderChanges.length > 0) {
     const orderAlert = {
       icon: "📦",
