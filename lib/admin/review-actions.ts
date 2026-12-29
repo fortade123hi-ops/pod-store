@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
+import { recordAdminAudit } from "@/lib/admin/audit";
 import { ADMIN_SESSION_EXPIRED_MESSAGE, getAdminUser } from "@/lib/admin/auth";
 import type { AdminActionState } from "@/lib/admin/types";
 import { REVIEWS_CACHE_TAG } from "@/lib/reviews/queries";
@@ -129,6 +130,15 @@ async function moderateReview(
   }
 
   const approved = nextStatus === "approved";
+  recordAdminAudit(admin, {
+    action: approved ? "review.approve" : "review.reject",
+    entityType: "review",
+    entityId: reviewId,
+    summary: `${approved ? "نشر" : "رفض"} تقييم ${existing?.author_name ?? ""}${
+      existing ? ` (${existing.rating} من 5)` : ""
+    }`,
+  });
+
   if (existing) {
     const review = existing;
     runAfterResponse(async () => {
@@ -217,6 +227,15 @@ export async function deleteReviewAction(
     console.error("[admin/reviews] delete threw:", error);
     return { status: "error", message: GENERIC_ERROR };
   }
+
+  recordAdminAudit(admin, {
+    action: "review.delete",
+    entityType: "review",
+    entityId: reviewId,
+    summary: `حذف تقييم ${existing?.author_name ?? ""}${
+      existing ? ` (${existing.rating} من 5)` : ""
+    }`,
+  });
 
   if (existing) {
     const review = existing;
