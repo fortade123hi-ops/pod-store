@@ -1,5 +1,6 @@
 import "server-only";
 
+import { recordMcpAudit } from "@/lib/admin/audit";
 import {
   LOW_STOCK_THRESHOLD,
   getAdminOrderDetail,
@@ -700,6 +701,13 @@ export async function createProduct(input: CreateProductInput) {
   }
   if (!data) throw new Error("Failed to create the product. Please try again.");
 
+  recordMcpAudit({
+    action: "mcp.product.create",
+    entityType: "product",
+    entityId: data.id,
+    summary: `إضافة منتج «${data.title}» (${data.slug})`,
+  });
+
   runAfterResponse(() =>
     notifyStoreChange({
       icon: "➕",
@@ -873,6 +881,12 @@ export async function updateProduct(input: UpdateProductInput) {
   if (productChanges.length === 0) {
     productChanges.push("• تم حفظ بيانات المنتج (بدون تغييرات).");
   }
+  recordMcpAudit({
+    action: "mcp.product.update",
+    entityType: "product",
+    entityId: productId,
+    summary: `تعديل المنتج «${updated.title}»: ${productChanges.join(" ")}`,
+  });
   runAfterResponse(() =>
     notifyStoreChange({
       icon: "✏️",
@@ -944,6 +958,12 @@ export async function addProductColor(input: AddProductColorInput) {
   if (!data) throw new Error("Failed to add the product colour. Please try again.");
 
   const productTitle = await loadProductTitle(supabase, productId);
+  recordMcpAudit({
+    action: "mcp.product_color.save",
+    entityType: "product_color",
+    entityId: data.id,
+    summary: `إضافة لون «${data.name}» (${data.hex_code}) للمنتج «${productTitle}»`,
+  });
   runAfterResponse(() =>
     notifyStoreChange({
       icon: "🎨",
@@ -1027,6 +1047,13 @@ export async function addVariant(input: AddVariantInput) {
       .eq("id", productId)
       .maybeSingle(),
   ]);
+
+  recordMcpAudit({
+    action: "mcp.variant.add",
+    entityType: "product_variant",
+    entityId: data.id,
+    summary: `إضافة متغير (${colorRes.data?.name ?? "لون"} — ${data.size}) بكمية ${data.stock_quantity} للمنتج «${productRes.data?.title ?? "منتج"}»`,
+  });
 
   runAfterResponse(() =>
     notifyStoreChange({
@@ -1148,6 +1175,16 @@ export async function updateVariant(input: UpdateVariantInput) {
       `• الحالة: ${existing.is_active ? "نشط" : "متوقف"} → ${data.is_active ? "نشط" : "متوقف"}`,
     );
   }
+  recordMcpAudit({
+    action: "mcp.variant.update",
+    entityType: "product_variant",
+    entityId: data.id,
+    summary: `تعديل متغير (${colorRes.data?.name ?? "لون"} — ${data.size}) للمنتج «${productRes.data?.title ?? "منتج"}»${
+      variantChanges.length > 0
+        ? `: ${variantChanges.join(" ")}`
+        : " (بدون تغييرات)"
+    }`,
+  });
   if (variantChanges.length > 0) {
     runAfterResponse(() =>
       notifyStoreChange({
@@ -1235,6 +1272,13 @@ export async function addProductImage(input: AddProductImageInput) {
     throw new Error("Failed to save the image record. Please try again.");
   }
 
+  recordMcpAudit({
+    action: "mcp.product_image.upload",
+    entityType: "product_image",
+    entityId: image.id,
+    summary: `رفع صورة جديدة للمنتج «${product.title}»${image.alt ? ` — ${image.alt}` : ""}`,
+  });
+
   runAfterResponse(() =>
     notifyStoreChange({
       icon: "🖼",
@@ -1302,6 +1346,12 @@ export async function deleteProductImage(input: { image_id: string }) {
   }
 
   const productTitle = await loadProductTitle(supabase, image.product_id);
+  recordMcpAudit({
+    action: "mcp.product_image.delete",
+    entityType: "product_image",
+    entityId: imageId,
+    summary: `حذف صورة من المنتج «${productTitle}»`,
+  });
   runAfterResponse(() =>
     notifyStoreChange({
       icon: "🗑",
@@ -1454,6 +1504,16 @@ export async function updateOrder(input: UpdateOrderInput) {
   if ((order.tracking_number ?? null) !== (updated.tracking_number ?? null)) {
     orderChanges.push("• رقم الشحنة/التتبع: تم التحديث");
   }
+  recordMcpAudit({
+    action: "mcp.order.update",
+    entityType: "order",
+    entityId: order.id,
+    summary: `تحديث الطلب ${updated.order_number}${
+      orderChanges.length > 0
+        ? `: ${orderChanges.join(" ")}`
+        : " (بدون تغييرات)"
+    }`,
+  });
   if (orderChanges.length > 0) {
     runAfterResponse(() =>
       notifyStoreChange({
@@ -1735,6 +1795,15 @@ export async function updateSettings(input: UpdateSettingsInput) {
       `• رقم التواصل: ${formatSettingText(existing.contact_phone)} → ${formatSettingText(next.contact_phone)}`,
     );
   }
+  recordMcpAudit({
+    action: "mcp.settings.update",
+    entityType: "store_settings",
+    entityId: "1",
+    summary:
+      settingsChanges.length > 0
+        ? `تحديث إعدادات المتجر: ${settingsChanges.join(" ")}`
+        : "حفظ إعدادات المتجر (بدون تغييرات)",
+  });
   if (settingsChanges.length > 0) {
     runAfterResponse(() =>
       notifyStoreChange({
@@ -1793,6 +1862,12 @@ export async function updateContactMessage(input: {
     throw new Error(`Contact message not found (id: ${messageId}).`);
   }
 
+  recordMcpAudit({
+    action: "mcp.contact_message.update",
+    entityType: "contact_message",
+    entityId: message.id,
+    summary: `تحديث حالة رسالة تواصل من «${message.name}»: ${CONTACT_STATUS_LABELS[previousStatus]} → ${CONTACT_STATUS_LABELS[message.status]}`,
+  });
   if (previousStatus !== message.status) {
     runAfterResponse(() =>
       notifyStoreChange({
