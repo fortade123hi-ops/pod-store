@@ -196,7 +196,7 @@ Public forms and auth endpoints are protected by DB-backed fixed-window rate lim
 | MCP auth failures (`/api/mcp`) | `mcp_auth_fail_ip` | 20 / 10 min per IP |
 | Report auth failures (`/api/reports/telegram`) | `report_auth_fail_ip` | 20 / 10 min per IP |
 
-Exceeding a limit shows an Arabic "too many attempts" message on forms (returned as a normal action error, so valid submissions below the threshold still work). `/api/mcp` and `/api/reports/telegram` answer invalid keys with `401` until the IP threshold, then `429` with `Retry-After` and `WWW-Authenticate`; valid keys (and unconfigured `503` responses) are never rate limited. The client IP is the right-most `X-Forwarded-For` entry (Render's edge proxy appends it) with `X-Real-IP` as fallback.
+Exceeding a limit shows an Arabic "too many attempts" message on forms (returned as a normal action error, so valid submissions below the threshold still work). `/api/mcp` and `/api/reports/telegram` answer invalid keys with `401` until the IP threshold, then `429` with `Retry-After` and `WWW-Authenticate`; valid keys (and unconfigured `503` responses) are never rate limited. The client IP comes from Cloudflare's single-value `CF-Connecting-IP` header (Cloudflare fronts Render in production); when it is absent, the right-most `X-Forwarded-For` entry and then `X-Real-IP` are used as fallbacks.
 
 ### Audit log
 
