@@ -113,7 +113,7 @@ Environment variables to set in *Render → Environment* before the first build 
 | `TELEGRAM_CHAT_ID` | numeric owner/group chat id that receives Telegram reports and messages |
 | `REPORT_CRON_KEY` | server-only secret for `POST /api/reports/telegram`; stored as a GitHub Actions repository secret of the same name |
 
-`NEXT_PUBLIC_*` values are inlined at build time, so changing them requires a manual redeploy. Because the service uses the Public Git Repository source, new commits are not auto-deployed — trigger *Manual Deploy → Deploy latest commit* in the Render dashboard after pushing. The free instance sleeps after inactivity; upgrade to the $7/mo Starter plan to keep it always on. `vercel.json` / `.vercelignore` are leftovers and harmless here.
+`NEXT_PUBLIC_*` values are inlined at build time, so changing them requires a manual redeploy. Because the service uses the Public Git Repository source, new commits are not auto-deployed — trigger *Manual Deploy → Deploy latest commit* in the Render dashboard after pushing. The free instance sleeps after 15 minutes of inactivity (first request can take 30–50 s and may briefly answer 502/503); the uptime workflow below keeps it warm as a stopgap, but upgrading to the $7/mo Starter plan is still the recommended fix so the store never sleeps. `vercel.json` / `.vercelignore` are leftovers and harmless here.
 
 ---
 
@@ -221,6 +221,14 @@ The table has RLS enabled and no `anon`/`authenticated` privileges (service role
 | `X-Frame-Options` | `DENY` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` |
+
+### Uptime monitoring & keep-warm
+
+- **Health endpoint:** `GET /api/health` (`app/api/health/route.ts`) — lightweight, touches no database or secret, returns `Cache-Control: no-store` and `{ "ok": true, "service": "stylek-store", "timestamp": "..." }`.
+- **Workflow:** `.github/workflows/uptime.yml` runs every 10 minutes (and on demand from the Actions tab). It calls `/api/health` with up to 3 attempts (~4 minutes) so a Render cold start or a short restart is not reported as downtime on its own.
+- **Keep-warm:** the 10-minute schedule keeps the free Render instance from spinning down after its 15-minute idle timeout. This is a stopgap only — GitHub can delay scheduled runs — the durable fix is the Render Starter plan (always on).
+- **Alerts:** when the status changes UP → DOWN or DOWN → UP, the workflow sends an Arabic Telegram message to `TELEGRAM_CHAT_ID` via `TELEGRAM_BOT_TOKEN`. Add both as GitHub repository secrets (*Settings → Secrets and variables → Actions*) with the same values as the Render env vars. If they are missing the check still runs and a DOWN run fails (visible in the Actions tab and GitHub notifications); it just skips Telegram.
+- **Status memory:** the last UP/DOWN state is kept in a tiny GitHub Actions cache entry (`uptime-state-*`). If the cache is evicted, the next run starts from `UNKNOWN` and only alerts if the site is down.
 
 ---
 
