@@ -1,26 +1,71 @@
 "use client";
 
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Loader2, RefreshCw, TriangleAlert } from "lucide-react";
 import type { StudioCanvasProps } from "@/components/studio/canvas-types";
 import { buttonVariants } from "@/components/ui/button";
 
 type CanvasComponent = ComponentType<StudioCanvasProps>;
+type StudioCanvasHostProps = StudioCanvasProps & {
+  /**
+   * Load the canvas immediately, regardless of viewport position. Set when the
+   * visitor has already started a design (layers, selection, download, submit)
+   * or opened a panel that needs the live preview.
+   */
+  eager?: boolean;
+};
 
 /**
  * Client-only host for the Konva canvas.
  *
  * The canvas (and Konva) is loaded with a dynamic `import()` on the client
- * only. Loading, chunk-load failures and retries are handled explicitly so a
- * weak or interrupted mobile connection (common on iPhone/Safari) never
- * leaves the "جارٍ تجهيز لوحة التصميم…" placeholder spinning forever.
+ * only, and only once the preview is about to enter the viewport or the
+ * visitor interacts with it. That keeps Konva's ~100 KB of JavaScript off the
+ * critical path on mobile, where the editor sits below the studio intro.
+ * Loading, chunk-load failures and retries are handled explicitly so a weak
+ * or interrupted mobile connection never leaves the "جارٍ تجهيز لوحة التصميم…"
+ * placeholder spinning forever.
  */
-export function StudioCanvasHost(props: StudioCanvasProps) {
+export function StudioCanvasHost({
+  eager = false,
+  ...props
+}: StudioCanvasHostProps) {
   const [Canvas, setCanvas] = useState<CanvasComponent | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // Latches to true the first time the preview is near the viewport or the
+  // visitor interacts with it. `eager` short-circuits it for active designs.
+  const [started, setStarted] = useState(false);
+  const placeholderRef = useRef<HTMLDivElement | null>(null);
+  const loadRequestedRef = useRef(false);
+  const shouldLoad = eager || started;
+
+  // Wait until the preview is near/inside the viewport before downloading
+  // Konva; a small scroll towards it starts the load before it is on screen.
+  useEffect(() => {
+    if (started) return;
+    const node = placeholderRef.current;
+    if (!node) return;
+    if (typeof IntersectionObserver === "undefined") {
+      const timer = window.setTimeout(() => setStarted(true), 0);
+      return () => window.clearTimeout(timer);
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setStarted(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "0px 0px -25% 0px", threshold: 0.01 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [started]);
 
   useEffect(() => {
+    if (shouldLoad) loadRequestedRef.current = true;
+    if (!loadRequestedRef.current) return;
     let active = true;
     import("@/components/studio/StudioCanvas")
       .then((mod) => {
@@ -32,7 +77,7 @@ export function StudioCanvasHost(props: StudioCanvasProps) {
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [shouldLoad, attempt]);
 
   if (failed) {
     return (
@@ -79,12 +124,19 @@ export function StudioCanvasHost(props: StudioCanvasProps) {
   if (!Canvas) {
     return (
       <div
-        role="status"
-        aria-live="polite"
+        ref={placeholderRef}
+        onPointerDown={() => setStarted(true)}
         className="grid aspect-[5/6] w-full place-items-center rounded-3xl bg-muted text-sm font-semibold text-muted-foreground"
       >
-        <span className="flex flex-col items-center gap-2">
-          <Loader2 className="size-5 animate-spin text-brand" aria-hidden="true" />
+        <span
+          role="status"
+          aria-live="polite"
+          className="flex flex-col items-center gap-2"
+        >
+          <Loader2
+            className="size-5 animate-spin text-brand"
+            aria-hidden="true"
+          />
           جارٍ تجهيز لوحة التصميم…
         </span>
       </div>

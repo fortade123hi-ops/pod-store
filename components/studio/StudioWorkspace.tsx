@@ -74,7 +74,6 @@ import {
   resolveStudioColorId,
   resolveStudioProduct,
 } from "@/lib/studio/selectors";
-import { submitDesign } from "@/lib/studio/service";
 import type {
   StudioCanvasState,
   StudioImageMimeType,
@@ -859,6 +858,9 @@ export function StudioWorkspace({
 
     setIsSubmitting(true);
     try {
+      // Supabase + persistence are only needed when the visitor actually
+      // adds a design to the cart; keep them out of the studio's first load.
+      const { submitDesign } = await import("@/lib/studio/service");
       const result = await submitDesign({
         product,
         color: selectedColor,
@@ -880,6 +882,10 @@ export function StudioWorkspace({
         kind: "custom",
       });
       setAdded({ quantity: result.item.quantity });
+    } catch {
+      setActionError(
+        "تعذّر تجهيز الطلب الآن. تحقّق من اتصالك بالإنترنت ثم أعد المحاولة.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -1012,6 +1018,13 @@ export function StudioWorkspace({
               layers={layers}
               selectedId={selectedLayer ? selectedId : null}
               showGuides={showGuides}
+              eager={
+                hasLayers ||
+                isSubmitting ||
+                isDownloading ||
+                selectedLayer !== null ||
+                patternsOpen
+              }
               onSelect={handleSelect}
               onLayerDragEnd={handleLayerDragEnd}
               onLayerTransformEnd={handleLayerTransformEnd}
