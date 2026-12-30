@@ -25,6 +25,7 @@ import { EmptyCart } from "@/components/cart/EmptyCart";
 import { TotalsBreakdown } from "@/components/cart/TotalsBreakdown";
 import { ProductPlaceholder } from "@/components/catalog/ProductPlaceholder";
 import { buttonVariants } from "@/components/ui/button";
+import { getAnalyticsIds, trackEvent } from "@/lib/analytics/client";
 import { clearCart, useCartItems } from "@/lib/cart/store";
 import { getCartTotals } from "@/lib/cart/totals";
 import type { CartItem } from "@/lib/cart/types";
@@ -152,6 +153,10 @@ export function CheckoutForm({ settings, providers }: CheckoutFormProps) {
   const router = useRouter();
   const isClient = useIsClient();
   const items = useCartItems();
+  // Anonymous ids for server-side `order_placed` attribution. Read lazily on
+  // the client; the form only renders once `isClient` is true, so the hidden
+  // inputs never cause a hydration mismatch.
+  const [analyticsIds] = useState(() => getAnalyticsIds());
 
   const [values, setValues] = useState<FormValues>(EMPTY_VALUES);
   const [edited, setEdited] = useState<
@@ -199,6 +204,30 @@ export function CheckoutForm({ settings, providers }: CheckoutFormProps) {
   }, [state, router]);
 
   const linesJson = useMemo(() => serializeCheckoutLines(items), [items]);
+
+  // Funnel step: the checkout form became visible with at least one item.
+  // Recorded once per checkout visit (not on every cart/field change).
+  const canBeginCheckout =
+    isClient &&
+    settings !== null &&
+    providers.length > 0 &&
+    items.length > 0 &&
+    state?.status !== "success";
+  const beginCheckoutTrackedRef = useRef(false);
+  useEffect(() => {
+    if (!canBeginCheckout || beginCheckoutTrackedRef.current) return;
+    beginCheckoutTrackedRef.current = true;
+    const valueCents = items.reduce(
+      (sum, item) => sum + item.unitPriceCents * item.quantity,
+      0,
+    );
+    const quantity = items.reduce((sum, item) => sum + item.quantity, 0);
+    trackEvent("begin_checkout", {
+      valueCents: Math.min(10_000_000, Math.max(0, Math.round(valueCents))),
+      quantity: Math.min(1000, Math.max(1, Math.round(quantity))),
+    });
+  }, [canBeginCheckout, items]);
+
   const sypRate = displaySypRate(settings);
   const totals = getCartTotals(items, settings);
   const whatsappUrl = getSupportWhatsAppUrl(
@@ -294,6 +323,20 @@ export function CheckoutForm({ settings, providers }: CheckoutFormProps) {
       className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]"
     >
       <input type="hidden" name="lines" value={linesJson} />
+      {analyticsIds ? (
+        <>
+          <input
+            type="hidden"
+            name="analytics_visitor_id"
+            value={analyticsIds.visitorId}
+          />
+          <input
+            type="hidden"
+            name="analytics_session_id"
+            value={analyticsIds.sessionId}
+          />
+        </>
+      ) : null}
 
       <div className="min-w-0 space-y-6">
         {formError && (
