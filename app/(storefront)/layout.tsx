@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { WhatsAppButton } from "@/components/shared/WhatsAppButton";
+import { buildSiteJsonLd, serializeJsonLd } from "@/lib/seo";
 
 /**
  * Storefront layout: renders the public Header, Footer and floating WhatsApp
@@ -21,6 +22,10 @@ export default function StorefrontLayout({
       >
         تخطَّ إلى المحتوى الرئيسي
       </a>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildSiteJsonLd()) }}
+      />
       <Header />
       <main id="main-content" className="flex-1">
         {children}

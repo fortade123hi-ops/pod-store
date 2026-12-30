@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -14,7 +15,26 @@ import { buttonVariants } from "@/components/ui/button";
 import { Container } from "@/components/ui/Container";
 import { getCatalog } from "@/lib/catalog/queries";
 import { isShamCashConfigured } from "@/lib/checkout/sham-cash";
+import { SITE_DESCRIPTION } from "@/lib/constants";
 import { getApprovedSiteReviews } from "@/lib/reviews/queries";
+import {
+  DEFAULT_SITE_TITLE,
+  buildOpenGraph,
+  buildTwitterCard,
+} from "@/lib/seo";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  openGraph: buildOpenGraph({
+    title: DEFAULT_SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    path: "/",
+  }),
+  twitter: buildTwitterCard({
+    title: DEFAULT_SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  }),
+};
 
 function buildFeatures(shamCashAvailable: boolean) {
   return [
