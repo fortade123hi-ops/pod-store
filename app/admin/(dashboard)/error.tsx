@@ -4,17 +4,19 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { RotateCcw, TriangleAlert } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { reportClientError } from "@/lib/observability/client";
 
 /** Error boundary for the admin dashboard pages. */
 export default function AdminError({
   error,
-  reset,
+  retry,
 }: {
-  error: Error & { digest?: string };
-  reset: () => void;
+  error: unknown;
+  retry: () => void;
 }) {
   useEffect(() => {
     console.error("[admin] page error:", error);
+    reportClientError(error, "admin");
   }, [error]);
 
   return (
@@ -32,7 +34,7 @@ export default function AdminError({
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         <button
           type="button"
-          onClick={reset}
+          onClick={() => retry()}
           className={buttonVariants({ variant: "primary", size: "md" })}
         >
           <RotateCcw className="size-4" aria-hidden="true" />
