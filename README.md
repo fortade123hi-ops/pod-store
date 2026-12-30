@@ -195,6 +195,7 @@ Public forms and auth endpoints are protected by DB-backed fixed-window rate lim
 | Admin login | `admin_login_ip` / `admin_login_email` | 10 / 15 min per IP, 8 / 15 min per email |
 | MCP auth failures (`/api/mcp`) | `mcp_auth_fail_ip` | 20 / 10 min per IP |
 | Report auth failures (`/api/reports/telegram`) | `report_auth_fail_ip` | 20 / 10 min per IP |
+| Analytics ingest (`/api/analytics/events`) | `analytics_ip` | 240 / min per IP |
 
 Exceeding a limit shows an Arabic "too many attempts" message on forms (returned as a normal action error, so valid submissions below the threshold still work). `/api/mcp` and `/api/reports/telegram` answer invalid keys with `401` until the IP threshold, then `429` with `Retry-After` and `WWW-Authenticate`; valid keys (and unconfigured `503` responses) are never rate limited. The client IP comes from Cloudflare's single-value `CF-Connecting-IP` header (Cloudflare fronts Render in production); when it is absent, the right-most `X-Forwarded-For` entry and then `X-Real-IP` are used as fallbacks.
 
@@ -244,6 +245,17 @@ All absolute URLs come from `NEXT_PUBLIC_SITE_URL` (helper `getSiteUrl()` in `li
 | JSON-LD | `app/(storefront)/layout.tsx`, `components/product/ProductView.tsx` | `Organization` + `WebSite` graph site-wide, `Product` (price, availability, approved reviews/ratings) and `BreadcrumbList` on product pages — serialised with `serializeJsonLd()` to prevent script breakout. |
 
 Run `npx tsc --noEmit`, `npm run lint` and `npm run build`, then confirm the build route table lists `/robots.txt`, `/sitemap.xml`, `/manifest.webmanifest` and `/apple-icon.png`.
+
+### Analytics & funnel tracking
+
+First-party, cookieless analytics with **no personal data and no third-party scripts** (migration `0012_analytics_events.sql`).
+
+- **Events:** `page_view`, `product_view`, `add_to_cart`, `begin_checkout`, `order_placed`. The browser tracker (`lib/analytics/client.ts`, `components/analytics/AnalyticsProvider.tsx`) sends the first four; `order_placed` is written only by the server after `place_order` succeeds (`lib/checkout/actions.ts` → `recordOrderPlacedEvent`), with a unique `order_id` index (`ON CONFLICT DO NOTHING`) so retries cannot inflate it.
+- **Privacy:** random 32-char visitor/session ids live in `localStorage`/`sessionStorage` (no cookies, no fingerprinting, no PII); the raw User-Agent is reduced to a coarse device class (`mobile`/`tablet`/`desktop`) before insert; IP addresses are only HMAC-hashed for rate limiting and never stored in `analytics_events`. `Do Not Track` disables tracking. See the privacy policy section «إحصاءات الزيارات والتحليلات».
+- **Ingestion:** `POST /api/analytics/events` (`app/api/analytics/events/route.ts`) accepts one JSON event ≤ 4 KB, validates it strictly with Zod (`lib/analytics/schema.ts`, `order_placed` rejected from browsers), rate-limits by IP (`analytics_ip`, 240/min, fails open) and is best-effort: failures only log an error code and never block browsing or checkout. The table has RLS enabled with no `anon`/`authenticated` privileges (service role only).
+- **Admin dashboard:** **`/admin/analytics`** (`التحليلات` in the sidebar, 7/30-day toggle) shows unique-session funnel counts + step conversion, top viewed/added products, traffic sources (referrer/UTM), device split and daily activity. Read-only; requires an admin session.
+
+Apply `supabase/migrations/0012_analytics_events.sql` in the Supabase SQL editor before deploying the code that uses it.
 
 ---
 
@@ -342,7 +354,7 @@ Nothing in this repo contains secrets; keys never pass through any assistant or 
    3. `supabase/migrations/0003_rls.sql` (row level security)
    4. `supabase/migrations/0004_storage.sql` (storage buckets + policies)
    5. `supabase/migrations/0005_grants.sql` (API role table/sequence/function grants)
-   - Then apply the later migrations in order: `0006_perf_indexes.sql`, `0007_sham_cash.sql`, `0008_studio_patterns.sql`, `0009_order_tracking.sql`, `0010_rate_limits.sql` (rate limiting) and `0011_admin_audit_log.sql` (audit log).
+   - Then apply the later migrations in order: `0006_perf_indexes.sql`, `0007_sham_cash.sql`, `0008_studio_patterns.sql`, `0009_order_tracking.sql`, `0010_rate_limits.sql` (rate limiting), `0011_admin_audit_log.sql` (audit log) and `0012_analytics_events.sql` (cookieless funnel analytics).
 3. **Seed development data** *(optional, dev only)*: run `supabase/seed.sql` — 2 customizable blanks + 3 ready-made products with colors and S–XXL variants/stock.
 4. **Enable anonymous sign-ins**: *Authentication → Sign In / Providers* → enable **Anonymous sign-ins**. Guests then get a silent `auth.uid()` for the design studio and file uploads without creating an account.
 5. **Create your admin user**: *Authentication → Users → Add user* (email + password, auto-confirm). Then in SQL Editor promote it:
