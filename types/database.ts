@@ -39,6 +39,65 @@ type TableDef<
 export type Database = {
   public: {
     Tables: {
+      analytics_events: TableDef<
+        {
+          id: number;
+          event_name: string;
+          visitor_id: string;
+          session_id: string;
+          path: string;
+          product_id: string | null;
+          product_slug: string | null;
+          value_cents: number | null;
+          quantity: number | null;
+          properties: Json;
+          order_id: string | null;
+          referrer_host: string | null;
+          utm_source: string | null;
+          utm_medium: string | null;
+          utm_campaign: string | null;
+          device: string | null;
+          created_at: string;
+        },
+        {
+          id?: number;
+          event_name: string;
+          visitor_id: string;
+          session_id: string;
+          path: string;
+          product_id?: string | null;
+          product_slug?: string | null;
+          value_cents?: number | null;
+          quantity?: number | null;
+          properties?: Json;
+          order_id?: string | null;
+          referrer_host?: string | null;
+          utm_source?: string | null;
+          utm_medium?: string | null;
+          utm_campaign?: string | null;
+          device?: string | null;
+          created_at?: string;
+        },
+        {
+          id?: number;
+          event_name?: string;
+          visitor_id?: string;
+          session_id?: string;
+          path?: string;
+          product_id?: string | null;
+          product_slug?: string | null;
+          value_cents?: number | null;
+          quantity?: number | null;
+          properties?: Json;
+          order_id?: string | null;
+          referrer_host?: string | null;
+          utm_source?: string | null;
+          utm_medium?: string | null;
+          utm_campaign?: string | null;
+          device?: string | null;
+          created_at?: string;
+        }
+      >;
       admin_audit_log: TableDef<
         {
           id: string;
