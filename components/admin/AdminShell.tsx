@@ -13,6 +13,7 @@ import {
   Package,
   Palette,
   Settings,
+  ShieldCheck,
   Star,
   Store,
   UserRound,
@@ -46,6 +47,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/patterns", label: "نقشات الاستوديو", icon: Palette },
   { href: "/admin/reviews", label: "الآراء", icon: Star },
   { href: "/admin/settings", label: "إعدادات المتجر", icon: Settings },
+  { href: "/admin/security", label: "الأمان", icon: ShieldCheck },
 ];
 
 function isActive(pathname: string, item: NavItem): boolean {
