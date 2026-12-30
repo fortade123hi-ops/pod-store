@@ -178,6 +178,16 @@ Restore into a **new** Supabase project or a temporary local PostgreSQL 17 datab
 
 After a restore, run the migrations that are newer than the dump (if any), regenerate types if needed, and point Render's `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` at the recovered project.
 
+### Monthly restore drill reminder
+
+`.github/workflows/restore-reminder.yml` (**Monthly restore drill reminder**, `workflow_dispatch` enabled) runs on the **1st of every month at 06:00 UTC (09:00 Damascus)**. It sends a Telegram message with the restore checklist above using the same `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` repository secrets as the uptime workflow. If either secret is missing or Telegram is unreachable the workflow logs it and exits successfully — a reminder failure never breaks anything.
+
+The goal is a **real restore test at least once a month** into a throwaway Supabase project or temporary local PostgreSQL 17 database — not just checking that the nightly backup workflow is green. Log each drill in this table (this repository is public: never put secrets, archive passphrases or real customer data here):
+
+| Month | Archive tested | Encrypted checksum verified | Archive `SHA256SUMS` | Row counts match | Storage objects verified | Restore duration | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12 | `stylek-backup-<timestamp>.tar.gz.gpg` | ✅ | 14/14 ✅ | ✅ 16 tables | ✅ 5 buckets | — | Initial documented restore test (see step 7 above). Copy this row for each new drill. |
+
 ---
 
 ## Security & operations
@@ -193,6 +203,8 @@ Public forms and auth endpoints are protected by DB-backed fixed-window rate lim
 | Product reviews | `review_ip` | 5 / 10 min per IP |
 | Order tracking | `track_ip` / `track_order` | 10 / 10 min per IP, 10 / 15 min per order number |
 | Admin login | `admin_login_ip` / `admin_login_email` | 10 / 15 min per IP, 8 / 15 min per email |
+| Admin TOTP verification / enrollment | `admin_mfa_ip` / `admin_mfa_user` | 12 / 15 min per IP, 10 / 15 min per account |
+| Browser error reports (`/api/errors/client`) | `client_error_ip` | 8 / 10 min per IP |
 | MCP auth failures (`/api/mcp`) | `mcp_auth_fail_ip` | 20 / 10 min per IP |
 | Report auth failures (`/api/reports/telegram`) | `report_auth_fail_ip` | 20 / 10 min per IP |
 | Analytics ingest (`/api/analytics/events`) | `analytics_ip` | 240 / min per IP |
@@ -209,7 +221,18 @@ The table has RLS enabled and no `anon`/`authenticated` privileges (service role
 - Orders: status/payment/notes update, deposit verification.
 - Reviews: approve, reject, delete.
 - Store settings update; studio pattern create/update/delete.
+- Admin account security: two-factor authentication enabled/disabled (`admin.mfa_enable`, `admin.mfa_disable`).
 - MCP mutations (`mcp.` prefix): product create/update, colour save, variant add/update, product image upload/delete, order update, settings update, contact-message update.
+
+### Admin two-factor authentication (TOTP)
+
+Two-factor authentication is **optional** and managed from **`/admin/security`** (`الأمان` in the admin sidebar, `app/admin/(dashboard)/security/page.tsx` + `components/admin/MfaPanel.tsx` + `lib/admin/mfa-actions.ts`), backed by Supabase Auth MFA (TOTP authenticator apps such as Google Authenticator, Authy or 1Password).
+
+- **Enabling:** start enrollment → scan the QR code or enter the manual secret → enter the first 6-digit code to confirm. The factor only becomes active after that first valid code; abandoned enrollments are cleaned up. Enabling/disabling records `admin.mfa_enable` / `admin.mfa_disable` in the audit log and sends a Telegram notification.
+- **Signing in:** `loginAction` checks the account for verified factors. If none exist, email + password logs in to `/admin` exactly as before. If a verified factor exists, password login returns `mfa_required` and `AdminLoginForm` shows the 6-digit code step (`verifyMfaLoginAction` creates a fresh challenge on every attempt, rate-limited by IP and account). Reloading the login page while an `aal1` session is waiting shows the same code step; "العودة لتسجيل الدخول" signs the half-authenticated session out.
+- **Enforcement:** `getAdminUser()` (used by every admin page and Server Action) returns `null` when the account has a verified factor but the session is still `aal1`, so a password-only session cannot reach `/admin/*`. After successful TOTP verification Supabase promotes the session to `aal2` and signs out other sessions.
+- **Disabling:** only possible from an `aal2` admin session; the account returns to password-only login.
+- **Lost authenticator:** keep the manual setup secret in a password manager or enroll a second device. If the authenticator is lost, reset the factor in Supabase Dashboard → Authentication → Users (or the user's Factors) and sign in again. No new environment variables or external accounts are required.
 
 ### Security headers
 
@@ -230,6 +253,15 @@ The table has RLS enabled and no `anon`/`authenticated` privileges (service role
 - **Keep-warm:** the 10-minute schedule keeps the free Render instance from spinning down after its 15-minute idle timeout. This is a stopgap only — GitHub can delay scheduled runs — the durable fix is the Render Starter plan (always on).
 - **Alerts:** when the status changes UP → DOWN or DOWN → UP, the workflow sends an Arabic Telegram message to `TELEGRAM_CHAT_ID` via `TELEGRAM_BOT_TOKEN`. Add both as GitHub repository secrets (*Settings → Secrets and variables → Actions*) with the same values as the Render env vars. If they are missing the check still runs and a DOWN run fails (visible in the Actions tab and GitHub notifications); it just skips Telegram.
 - **Status memory:** the last UP/DOWN state is kept in a tiny GitHub Actions cache entry (`uptime-state-*`). If the cache is evicted, the next run starts from `UNKNOWN` and only alerts if the site is down.
+
+### Error alerting
+
+Unhandled errors are reported to the owner's Telegram chat without any external account or new environment variables (uses the existing `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID`; when they are not set, alerting is a silent no-op):
+
+- **Server errors:** root `instrumentation.ts` exports `onRequestError`, which calls `handleRequestError()` (`lib/observability/errors.ts`). Next.js control-flow exceptions (`NEXT_REDIRECT`, `NEXT_NOT_FOUND`, `NEXT_HTTP_ERROR_FALLBACK`, `DYNAMIC_SERVER_USAGE`, prerender bailouts, hanging-promise rejections, aborted requests) are ignored so redirects and normal rendering never trigger alerts.
+- **Browser errors:** `app/error.tsx` (storefront/root routes), `app/admin/(dashboard)/error.tsx` (admin pages) and `app/global-error.tsx` (root layout, renders its own `<html lang="ar" dir="rtl">` document) show Arabic RTL fallbacks with an **إعادة المحاولة** (`retry()`) button and report the error via `reportClientError()` → `POST /api/errors/client`. That endpoint validates a tiny JSON body with Zod, rate-limits per IP (`client_error_ip`) and always answers `204`, so a failed report never affects the page.
+- **Sanitised + throttled:** alerts include only source (server/browser), HTTP method, path without query string, route template, route type, digest and a message stripped of emails, URLs with query strings, JWTs, tokens and long identifiers. No headers, cookies, request bodies, form values or IP addresses are sent. Identical errors are deduplicated for 5 minutes and at most 8 alerts are sent per 10 minutes per server process.
+- **Best-effort:** both paths run through `reportErrorAlert()`, which uses a 6 s timeout and catches every error — Telegram being down can never break a page, checkout, admin action or MCP tool. Delivery failures are logged as `[observability] ...`.
 
 ### SEO, link sharing & structured data
 
@@ -325,8 +357,10 @@ When either variable is missing, the Telegram tools return a clear "not configur
 - **Daily report:** `.github/workflows/telegram-daily-report.yml` runs every day at **18:00 UTC (21:00 Damascus)** (and on demand from the GitHub *Actions* tab). It `POST`s to `/api/reports/telegram` with `Authorization: Bearer ${{ secrets.REPORT_CRON_KEY }}`; the endpoint builds the same report as `send_telegram_report` and sends it to `TELEGRAM_CHAT_ID`. Add `REPORT_CRON_KEY` as a GitHub repository secret (*Settings → Secrets and variables → Actions*) with the same value as the Render env var. Optional body: `{ "language": "ar" | "en" }`. GitHub may start scheduled runs a few minutes late, and disables schedules in public repos after 60 days without repository activity (re-enable from the Actions tab).
 - **Instant new-order alert:** `placeOrderAction` (`lib/checkout/actions.ts`) calls `notifyNewOrder` after a successful order — order number, customer, phone, city, notes, total, items, and any variants for those products that dropped to ≤ 5 in stock.
 - **Instant contact-message alert:** `submitContactMessageAction` (`lib/contact/actions.ts`) calls `notifyNewContactMessage` after a message is stored.
-- **Instant site-change alerts:** every successful admin or MCP change sends a Telegram message through `notifyStoreChange` (`lib/telegram/activity.ts`) — product create/edit/delete, colour add/edit/delete, variant add/edit/stock updates, image add/edit/upload/delete, order status/payment/notes updates, store settings updates, contact-message status changes and admin dashboard sign-ins. Each message shows what changed (old → new values), whether it was the admin dashboard or the MCP assistant, and the Damascus time.
-- All alerts live in `lib/telegram/notifications.ts` and `lib/telegram/activity.ts`, use a short 6 s timeout and catch every error, so Telegram being down or unconfigured can never fail checkout, the contact form, the admin dashboard or MCP tools. Success/failure is logged in the Render logs (`[telegram] ...`).
+- **Instant site-change alerts:** every successful admin or MCP change sends a Telegram message through `notifyStoreChange` (`lib/telegram/activity.ts`) — product create/edit/delete, colour add/edit/delete, variant add/edit/stock updates, image add/edit/upload/delete, order status/payment/notes updates, store settings updates, contact-message status changes, two-factor authentication enable/disable and admin dashboard sign-ins (with a second Telegram message after a successful TOTP step). Each message shows what changed (old → new values), whether it was the admin dashboard or the MCP assistant, and the Damascus time.
+- **Monthly restore reminder:** `.github/workflows/restore-reminder.yml` sends the restore-drill checklist on the 1st of each month (see *Backups & disaster recovery* above).
+- **Unhandled error alerts:** server errors (`instrumentation.ts` → `onRequestError`) and browser errors (React error boundaries → `POST /api/errors/client`) send throttled, sanitised Telegram alerts (see *Error alerting* above).
+- All alerts live in `lib/telegram/notifications.ts`, `lib/telegram/activity.ts` and `lib/observability/errors.ts`, use a short timeout and catch every error, so Telegram being down or unconfigured can never fail checkout, the contact form, the admin dashboard or MCP tools. Success/failure is logged in the Render logs (`[telegram] ...` / `[observability] ...`).
 
 Typical new-product flow: `create_product` → `add_product_color` → `add_variant` (one per size) → `add_product_image`. Deleting a whole product stays in the admin dashboard on purpose.
 
