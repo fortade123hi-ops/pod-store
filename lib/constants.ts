@@ -71,6 +71,19 @@ export function whatsappUrl(number: string, message: string = WHATSAPP_DEFAULT_M
 }
 
 /**
+ * Support WhatsApp number (international digits only): prefers the number
+ * stored in `store_settings` and falls back to `NEXT_PUBLIC_WHATSAPP_NUMBER`.
+ * Returns `null` when neither is configured.
+ */
+export function getSupportWhatsAppNumber(
+  settings: { whatsappNumber: string | null } | null | undefined,
+): string | null {
+  const number =
+    settings?.whatsappNumber?.replace(/\D/g, "") || getContactInfo().whatsapp;
+  return number || null;
+}
+
+/**
  * Support WhatsApp link: prefers the number stored in `store_settings` and
  * falls back to the `NEXT_PUBLIC_WHATSAPP_NUMBER` env var. Returns `null` when
  * neither is configured.
@@ -79,7 +92,6 @@ export function getSupportWhatsAppUrl(
   settings: { whatsappNumber: string | null } | null | undefined,
   message: string = WHATSAPP_DEFAULT_MESSAGE,
 ): string | null {
-  const number =
-    settings?.whatsappNumber?.replace(/\D/g, "") || getContactInfo().whatsapp;
+  const number = getSupportWhatsAppNumber(settings);
   return number ? whatsappUrl(number, message) : null;
 }
