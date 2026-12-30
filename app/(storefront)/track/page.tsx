@@ -2,21 +2,25 @@ import type { Metadata } from "next";
 import { TrackForm } from "@/components/track/TrackForm";
 import { Container } from "@/components/ui/Container";
 import { SITE_NAME } from "@/lib/constants";
+import { buildOpenGraph, buildTwitterCard } from "@/lib/seo";
+
+const TRACK_TITLE = "تتبّع الطلب";
+const TRACK_DESCRIPTION =
+  "تابع حالة طلبك من ستايلك بإدخال رقم الطلب ورقم الهاتف: الحالة، تاريخ الطلب، ملخص القطع، والموعد المتوقع للتوصيل.";
 
 export const metadata: Metadata = {
-  title: "تتبّع الطلب",
-  description:
-    "تابع حالة طلبك من ستايلك بإدخال رقم الطلب ورقم الهاتف: الحالة، تاريخ الطلب، ملخص القطع، والموعد المتوقع للتوصيل.",
+  title: TRACK_TITLE,
+  description: TRACK_DESCRIPTION,
   alternates: { canonical: "/track" },
-  openGraph: {
-    type: "website",
-    locale: "ar_SY",
-    siteName: SITE_NAME,
-    title: `تتبّع الطلب | ${SITE_NAME}`,
-    description:
-      "تابع حالة طلبك من ستايلك: الحالة، ملخص القطع، والموعد المتوقع للتوصيل.",
-    url: "/track",
-  },
+  openGraph: buildOpenGraph({
+    title: `${TRACK_TITLE} | ${SITE_NAME}`,
+    description: TRACK_DESCRIPTION,
+    path: "/track",
+  }),
+  twitter: buildTwitterCard({
+    title: `${TRACK_TITLE} | ${SITE_NAME}`,
+    description: TRACK_DESCRIPTION,
+  }),
 };
 
 export default function TrackPage() {
