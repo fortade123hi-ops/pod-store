@@ -3,11 +3,26 @@ import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { getCatalog } from "@/lib/catalog/queries";
 import { isShamCashConfigured } from "@/lib/checkout/sham-cash";
+import { SITE_NAME } from "@/lib/constants";
+import { buildOpenGraph, buildTwitterCard } from "@/lib/seo";
+
+const TERMS_TITLE = "الشروط والأحكام";
+const TERMS_DESCRIPTION =
+  "شروط استخدام متجر ستايلك في حلب: الطلبات والتأكيد الهاتفي، الأسعار بالدولار والليرة السورية، طرق الدفع، التوصيل داخل حلب فقط، منتجات التصميم الخاص، والإرجاع والاستبدال.";
 
 export const metadata: Metadata = {
-  title: "الشروط والأحكام",
-  description:
-    "شروط استخدام متجر ستايلك في حلب: الطلبات والتأكيد الهاتفي، الأسعار بالدولار والليرة السورية، طرق الدفع، التوصيل داخل حلب فقط، منتجات التصميم الخاص، والإرجاع والاستبدال.",
+  title: TERMS_TITLE,
+  description: TERMS_DESCRIPTION,
+  alternates: { canonical: "/terms" },
+  openGraph: buildOpenGraph({
+    title: `${TERMS_TITLE} | ${SITE_NAME}`,
+    description: TERMS_DESCRIPTION,
+    path: "/terms",
+  }),
+  twitter: buildTwitterCard({
+    title: `${TERMS_TITLE} | ${SITE_NAME}`,
+    description: TERMS_DESCRIPTION,
+  }),
 };
 
 const PAYMENT_BODY_COD =
