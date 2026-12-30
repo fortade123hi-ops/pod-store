@@ -263,6 +263,14 @@ Apply `supabase/migrations/0012_analytics_events.sql` in the Supabase SQL editor
 - **Delivery, payment & returns summary:** a compact card under the buy button states Aleppo-only delivery within 7 days, shipping fee / free-shipping threshold derived live from `store_settings`, cash on delivery, and the returns rule (ready-made 1 day, custom non-returnable after receipt except defects reported within 48 hours with photos), linking to `/terms`.
 - **Reviews & ratings:** approved reviews remain in the `#product-reviews` section with average rating; when reviews exist, a star summary near the title links to that section and feeds `aggregateRating` / `Review` JSON-LD. Related products stay in «قد يعجبك أيضاً».
 
+### Mobile performance & accessibility
+
+- **Brand contrast:** theme tokens in `app/globals.css` use emerald-700 (`--brand: #047857`, `--brand-hover: #065f46`, also `--ring` and `--success`) so white-on-brand text and `text-brand` on white/`bg-brand-soft` surfaces pass WCAG AA; `--warning` uses amber-700 (`#b45309`) for light surfaces. The dark hero badge on the home page uses `bg-brand/20 text-brand-soft` instead of brand-coloured text on a dark background.
+- **Lazy studio workspace:** `components/studio/StudioLoader.tsx` loads `StudioWorkspace` with `next/dynamic` (`ssr: false`, `StudioSkeleton` fallback). The `/studio` route HTML ships only the shell and a small loader chunk, so storefront links that prefetch `/studio` no longer download the workspace, editor panels, Zod or Supabase up front.
+- **Split studio schema and persistence:** the Zod snapshot schema lives in `lib/studio/schema.ts`; `lib/studio/canvas.ts` stays Zod-free for interactive editing, and `lib/studio/service.ts` (Supabase auth/uploads + snapshot validation) is imported dynamically only when the visitor adds a design to the cart. `lib/studio/preview.ts` is already loaded on demand for preview downloads.
+- **Deferred Konva canvas:** `components/studio/StudioCanvasHost.tsx` waits for the placeholder to approach the viewport (`IntersectionObserver`) or for the workspace to need the canvas (`eager`: layers present, a layer selected, patterns open, preview download or submit) before running `import("@/components/studio/StudioCanvas")`. Loading, chunk-load failure and retry/reload states are unchanged, and Konva/react-konva are not part of the route's initial JavaScript.
+- **Checks:** run Lighthouse mobile on `/`, a product page and `/studio`, then verify `npx tsc --noEmit`, `npm run lint` and `npm run build`; confirm `/studio` HTML/network does not request the workspace or Konva chunks until needed.
+
 ---
 
 ## MCP server (manage the store from AI apps)
@@ -422,7 +430,7 @@ Nothing in this repo contains secrets; keys never pass through any assistant or 
 ### RTL & styling
 - Root layout: `<html lang="ar" dir="rtl">`, Cairo via `next/font/google`.
 - Use logical Tailwind utilities only (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`, `text-end`). Konva coordinates stay LTR internally so mockups are not mirrored; Konva text nodes explicitly set `direction="rtl"` so Arabic and mixed Arabic/Latin text follow the bidi algorithm on the live stage and in exported previews.
-- Theme tokens live in `app/globals.css` (`--brand` emerald `#059669`, black/white neutrals). Components consume semantic classes: `bg-background`, `text-foreground`, `bg-muted`, `text-muted-foreground`, `border-border`, `bg-brand`, `text-brand`, `bg-brand-soft`, `shadow-soft`.
+- Theme tokens live in `app/globals.css` (`--brand` emerald `#047857`, hover `#065f46`, black/white neutrals). Components consume semantic classes: `bg-background`, `text-foreground`, `bg-muted`, `text-muted-foreground`, `border-border`, `bg-brand`, `text-brand`, `bg-brand-soft`, `shadow-soft`.
 - Use `buttonVariants()` from `components/ui/button.tsx` for `<button>` / `<Link>` styling and `Container` for page width.
 
 ### Next.js 16 specifics
@@ -474,7 +482,7 @@ pod-store/
 │  ├─ cart/                      # CartView, CartItemRow, TotalsBreakdown, ClearCartButton, EmptyCart, CartSkeleton
 │  ├─ checkout/                  # CheckoutForm, OrderConfirmation
 │  ├─ contact/                   # ContactForm (client, useActionState, inline errors, char counter, success reset)
-│  ├─ studio/                    # StudioLoader/Workspace (client), StudioCanvas (react-konva), GarmentPicker, LayerList, LayerInspector
+│  ├─ studio/                    # StudioLoader (dynamic Workspace), StudioWorkspace, StudioCanvasHost (deferred Konva), StudioCanvas (react-konva), GarmentPicker, LayerList, LayerInspector
 │  └─ admin/                     # AdminShell, AdminLoginForm, AdminAlert, AdminSkeletons, StatusBadge,
 │                                # OrderUpdateForm, OrderDesignSnapshot, ProductForm, ColorForm, ImageForm,
 │                                # VariantsTable, AddVariantForm, InlineActionForm, SettingsForm, …
@@ -485,7 +493,7 @@ pod-store/
 │  ├─ cart/                      # types, totals, constants, localStorage store
 │  ├─ checkout/                  # validation, errors, service, actions, lines, receipt, types, providers/ (cod, registry)
 │  ├─ orders/                    # labels.ts (status/payment enums + Arabic labels, shared with admin)
-│  ├─ studio/                    # types, constants, canvas (layers/schema), garment (printable areas), quality (DPI), preview (offscreen render), fonts, selectors, format, service (uploads + DB + cart manifest)
+│  ├─ studio/                    # types, constants, canvas (layer helpers, Zod-free), schema (Zod snapshot validation), garment (printable areas), quality (DPI), preview (offscreen render), fonts, selectors, format, service (lazy uploads + DB + cart manifest)
 │  ├─ contact/                   # types, Zod validation, submitContactMessageAction (inserts contact_messages)
 │  ├─ mcp/                       # auth (constant-time key check), server (McpServer tools), store (service-role reads/writes), helpers
 │  ├─ telegram/                  # client (Bot API sendMessage/getMe), report (site health + orders/stock/messages report formatting), notifications (instant order/message alerts), auth (report key)
@@ -509,7 +517,7 @@ pod-store/
 | --- | --- |
 | Language | Arabic only, RTL (no i18n framework; additive English migration later if needed) |
 | Brand | **ستايلك** |
-| Theme | Minimal black/white + emerald accent (`#059669`), Cairo font |
+| Theme | Minimal black/white + emerald accent (`#047857`), Cairo font |
 | Currency | USD (stored as cents) + approximate SYP display via `store_settings.syp_exchange_rate` |
 | Studio access | Guest via Supabase anonymous auth (`signInAnonymously()`, upgradeable to a real account later); anonymous sign-ins must be enabled in the dashboard |
 | Payments | Cash on Delivery via `place_order`; `payment_transactions` + provider folder reserved for future gateways (Stripe/local) |
