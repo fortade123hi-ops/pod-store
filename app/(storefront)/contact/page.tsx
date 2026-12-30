@@ -13,15 +13,30 @@ import { getCatalog } from "@/lib/catalog/queries";
 import type { StoreSettings } from "@/lib/catalog/types";
 import { isShamCashConfigured } from "@/lib/checkout/sham-cash";
 import {
+  SITE_NAME,
   WHATSAPP_DEFAULT_MESSAGE,
   getContactInfo,
   getSupportWhatsAppUrl,
 } from "@/lib/constants";
+import { buildOpenGraph, buildTwitterCard } from "@/lib/seo";
+
+const CONTACT_TITLE = "تواصل معنا";
+const CONTACT_DESCRIPTION =
+  "لديك سؤال عن منتج أو تصميم خاص أو طلب؟ تواصل مع فريق ستايلك عبر النموذج أو واتساب أو الهاتف وسنرد عليك في أقرب وقت.";
 
 export const metadata: Metadata = {
-  title: "تواصل معنا",
-  description:
-    "لديك سؤال عن منتج أو تصميم خاص أو طلب؟ تواصل مع فريق ستايلك عبر النموذج أو واتساب أو الهاتف وسنرد عليك في أقرب وقت.",
+  title: CONTACT_TITLE,
+  description: CONTACT_DESCRIPTION,
+  alternates: { canonical: "/contact" },
+  openGraph: buildOpenGraph({
+    title: `${CONTACT_TITLE} | ${SITE_NAME}`,
+    description: CONTACT_DESCRIPTION,
+    path: "/contact",
+  }),
+  twitter: buildTwitterCard({
+    title: `${CONTACT_TITLE} | ${SITE_NAME}`,
+    description: CONTACT_DESCRIPTION,
+  }),
 };
 
 type ContactChannels = {
