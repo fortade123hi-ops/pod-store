@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AnalyticsProvider } from "@/components/analytics/AnalyticsProvider";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { WhatsAppButton } from "@/components/shared/WhatsAppButton";
@@ -32,6 +33,7 @@ export default function StorefrontLayout({
       </main>
       <Footer />
       <WhatsAppButton />
+      <AnalyticsProvider />
     </>
   );
 }
