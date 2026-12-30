@@ -40,7 +40,7 @@ jobs:
       - name: Check the store health endpoint
         id: health
         env:
-          HEALTH_URL: ${{ inputs.health_url || 'https://stylek-store.onrender.com/api/health' }}
+          HEALTH_URL: ${{ github.event.inputs.health_url || 'https://stylek-store.onrender.com/api/health' }}
         run: |
           set -u
           mkdir -p uptime-state
