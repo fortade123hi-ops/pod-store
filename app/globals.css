@@ -37,14 +37,15 @@
   --muted-foreground: #52525b;
   --border: #e4e4e7;
   --input: #d4d4d8;
-  --ring: #059669;
-  --brand: #059669; /* emerald-600 */
-  --brand-hover: #047857; /* emerald-700 */
+  /* emerald-700+ so brand text and white-on-brand badges meet WCAG AA (4.5:1) */
+  --ring: #047857;
+  --brand: #047857; /* emerald-700 */
+  --brand-hover: #065f46; /* emerald-800 */
   --brand-foreground: #ffffff;
   --brand-soft: #ecfdf5; /* emerald-50 */
-  --success: #059669;
+  --success: #047857;
   --danger: #dc2626;
-  --warning: #d97706;
+  --warning: #b45309; /* amber-700 */
 }
 
 @layer base {
