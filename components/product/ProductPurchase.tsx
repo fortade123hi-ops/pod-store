@@ -17,6 +17,7 @@ import {
 import { PriceTag } from "@/components/catalog/PriceTag";
 import { ProductGallery } from "@/components/product/ProductGallery";
 import { buttonVariants } from "@/components/ui/button";
+import { trackEvent } from "@/lib/analytics/client";
 import { addCartItem } from "@/lib/cart/store";
 import {
   GARMENT_TYPE_LABELS,
@@ -109,6 +110,18 @@ export function ProductPurchase({
     };
   }, []);
 
+  // Anonymous funnel: one `product_view` per product per mount/navigation.
+  const trackedProductRef = useRef<string | null>(null);
+  useEffect(() => {
+    const viewKey = `${product.id}:${product.slug}`;
+    if (trackedProductRef.current === viewKey) return;
+    trackedProductRef.current = viewKey;
+    trackEvent("product_view", {
+      productId: product.id,
+      productSlug: product.slug,
+    });
+  }, [product.id, product.slug]);
+
   const selectedColor =
     product.colors.find((color) => color.id === colorId) ?? null;
   const selectedVariant = getVariant(product, colorId, size);
@@ -171,6 +184,14 @@ export function ProductPurchase({
       quantity: effectiveQuantity,
       maxQuantity: stock,
       imageUrl: galleryImages[0]?.url ?? null,
+    });
+
+    trackEvent("add_to_cart", {
+      productId: product.id,
+      productSlug: product.slug,
+      valueCents: selectedVariant.priceCents * effectiveQuantity,
+      quantity: effectiveQuantity,
+      kind: "ready_made",
     });
 
     setJustAdded(true);
