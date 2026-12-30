@@ -26,7 +26,19 @@ import {
 import type { CatalogProduct } from "@/lib/catalog/types";
 import { SITE_NAME, getSiteUrl } from "@/lib/constants";
 import type { Review } from "@/lib/reviews/types";
-import { serializeJsonLd } from "@/lib/seo";
+import {
+  type BreadcrumbItem,
+  buildBreadcrumbJsonLd,
+  serializeJsonLd,
+} from "@/lib/seo";
+
+/** `YYYY-MM-DD` for schema.org `datePublished`, or `undefined` if unparsable. */
+function toIsoDate(value: string): string | undefined {
+  const time = Date.parse(value);
+  return Number.isNaN(time)
+    ? undefined
+    : new Date(time).toISOString().slice(0, 10);
+}
 
 type ProductViewProps = {
   product: CatalogProduct;
@@ -189,7 +201,7 @@ export function ProductView({
     value: "غسيل بارد، قلب القطعة، وتجنّب المجفف الحار",
   });
 
-  // Structured data (schema.org Product) for rich search results.
+  // Structured data (schema.org Product + BreadcrumbList) for rich results.
   const productUrl = `${getSiteUrl()}/product/${product.slug}`;
   const variantPrices = product.variants.map((variant) => variant.priceCents);
   const offerPriceCents =
@@ -223,14 +235,60 @@ export function ProductView({
           ? "https://schema.org/InStock"
           : "https://schema.org/OutOfStock",
       itemCondition: "https://schema.org/NewCondition",
+      seller: { "@type": "Organization", name: SITE_NAME },
     },
+    // Only publish ratings/reviews that are actually approved and visible.
+    ...(reviews.length > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: Number(averageRating.toFixed(2)),
+            reviewCount: reviews.length,
+            bestRating: 5,
+            worstRating: 1,
+          },
+          review: reviews.slice(0, 10).map((review) => ({
+            "@type": "Review",
+            author: { "@type": "Person", name: review.authorName },
+            datePublished: toIsoDate(review.createdAt),
+            name: review.title ?? undefined,
+            reviewBody: review.body,
+            reviewRating: {
+              "@type": "Rating",
+              ratingValue: review.rating,
+              bestRating: 5,
+              worstRating: 1,
+            },
+          })),
+        }
+      : {}),
   };
+
+  const breadcrumbItems: BreadcrumbItem[] = [
+    { name: "الرئيسية", path: "/" },
+    { name: "المتجر", path: "/shop" },
+    ...(product.category
+      ? [
+          {
+            name: product.category.name,
+            path: `/shop?category=${product.category.slug}`,
+          },
+        ]
+      : []),
+    { name: product.title, path: `/product/${product.slug}` },
+  ];
 
   return (
     <Container className="py-6 sm:py-10">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: serializeJsonLd(buildBreadcrumbJsonLd(breadcrumbItems)),
+        }}
       />
 
       <nav
