@@ -35,6 +35,7 @@ import { LayerList } from "@/components/studio/LayerList";
 import { StudioCanvasHost } from "@/components/studio/StudioCanvasHost";
 import type { LayerGeometry } from "@/components/studio/canvas-types";
 import { buttonVariants } from "@/components/ui/button";
+import { trackEvent } from "@/lib/analytics/client";
 import { addCartItem } from "@/lib/cart/store";
 import {
   getDefaultColor,
@@ -871,6 +872,13 @@ export function StudioWorkspace({
         return;
       }
       addCartItem(result.item);
+      trackEvent("add_to_cart", {
+        productId: result.item.productId,
+        productSlug: result.item.slug,
+        valueCents: result.item.unitPriceCents * result.item.quantity,
+        quantity: result.item.quantity,
+        kind: "custom",
+      });
       setAdded({ quantity: result.item.quantity });
     } finally {
       setIsSubmitting(false);
