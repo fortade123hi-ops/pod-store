@@ -8,7 +8,7 @@ import { Container } from "@/components/ui/Container";
 import { getCatalog } from "@/lib/catalog/queries";
 import { displaySypRate, getCardImage } from "@/lib/catalog/selectors";
 import { isShamCashConfigured } from "@/lib/checkout/sham-cash";
-import { SITE_NAME } from "@/lib/constants";
+import { SITE_NAME, getSupportWhatsAppNumber } from "@/lib/constants";
 import { formatUSD } from "@/lib/format";
 import { getApprovedProductReviews } from "@/lib/reviews/queries";
 import { buildOpenGraph, buildTwitterCard } from "@/lib/seo";
@@ -110,6 +110,11 @@ async function ProductDetails({
       sypRate={displaySypRate(settings)}
       shamCashAvailable={isShamCashConfigured(settings)}
       reviews={reviews}
+      whatsappNumber={getSupportWhatsAppNumber(settings)}
+      shippingFeeCents={settings?.shippingFeeCents ?? null}
+      freeShippingThresholdCents={
+        settings?.freeShippingThresholdCents ?? null
+      }
     />
   );
 }
