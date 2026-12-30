@@ -21,7 +21,7 @@ export type RateLimitOutcome = {
   retryAfterSeconds: number;
 };
 
-type Scope = "ip" | "phone" | "email" | "order";
+type Scope = "ip" | "phone" | "email" | "order" | "user";
 
 type Rule = {
   bucket: string;
@@ -42,6 +42,17 @@ export const RATE_LIMIT_RULES = {
     bucket: "admin_login_email",
     limit: 8,
     windowSeconds: 15 * 60,
+  },
+  adminMfaIp: { bucket: "admin_mfa_ip", limit: 12, windowSeconds: 15 * 60 },
+  adminMfaUser: {
+    bucket: "admin_mfa_user",
+    limit: 10,
+    windowSeconds: 15 * 60,
+  },
+  clientErrorIp: {
+    bucket: "client_error_ip",
+    limit: 8,
+    windowSeconds: 10 * 60,
   },
   mcpAuthFailureIp: {
     bucket: "mcp_auth_fail_ip",
@@ -72,6 +83,8 @@ export const RATE_LIMIT_MESSAGES = {
     "لقد أجريت عدداً كبيراً من محاولات تتبع الطلب خلال وقت قصير. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.",
   adminLogin:
     "لقد أجريت عدداً كبيراً من محاولات تسجيل الدخول خلال وقت قصير. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.",
+  adminMfa:
+    "لقد أجريت عدداً كبيراً من محاولات التحقق بخطوتين خلال وقت قصير. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.",
 } as const;
 
 const ALLOWED: RateLimitOutcome = { allowed: true, retryAfterSeconds: 0 };
@@ -248,6 +261,34 @@ export async function checkAdminLoginRateLimit(input: {
       rule: RATE_LIMIT_RULES.adminLoginEmail,
       scope: "email",
       value: input.email.trim().toLowerCase(),
+    },
+  ]);
+}
+
+/** Limit admin TOTP attempts by client IP and by the signed-in account id. */
+export async function checkAdminMfaRateLimit(input: {
+  userId: string;
+}): Promise<RateLimitOutcome> {
+  const ip = await serverActionIp();
+  return enforce([
+    { rule: RATE_LIMIT_RULES.adminMfaIp, scope: "ip", value: ip },
+    {
+      rule: RATE_LIMIT_RULES.adminMfaUser,
+      scope: "user",
+      value: input.userId.trim().toLowerCase(),
+    },
+  ]);
+}
+
+/** Best-effort limit on anonymous browser error reports per client IP. */
+export async function checkClientErrorRateLimit(
+  headerList: Headers,
+): Promise<RateLimitOutcome> {
+  return enforce([
+    {
+      rule: RATE_LIMIT_RULES.clientErrorIp,
+      scope: "ip",
+      value: getClientIpFromHeaders(headerList),
     },
   ]);
 }
