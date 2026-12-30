@@ -1,0 +1,115 @@
+name: Site uptime monitor
+
+# Runs every 10 minutes:
+# - keeps the free Render instance warm (it spins down after 15 min idle), and
+# - alerts the owner on Telegram when the store goes down / comes back.
+# State (UP/DOWN) is kept in the Actions cache so Telegram messages are sent
+# only when the status changes, not on every failed check.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Restore previous check state
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: uptime-state
+          key: uptime-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            uptime-state-
+
+      - name: Check the store health endpoint
+        id: health
+        env:
+          SITE_URL: https://stylek-store.onrender.com
+        run: |
+          set -u
+          mkdir -p uptime-state
+          previous="UNKNOWN"
+          if [ -f uptime-state/state.txt ]; then
+            previous="$(tr -d '[:space:]' < uptime-state/state.txt)"
+          fi
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+
+          health_url="$SITE_URL/api/health"
+          state="DOWN"
+          last_status="000"
+          last_time="0"
+          # Up to 3 attempts (~4 min) so a cold start / short restart does not
+          # count as downtime on its own.
+          for attempt in 1 2 3; do
+            result="$(curl -sS -o health.json -w '%{http_code} %{time_total}' --max-time 75 "$health_url" 2>/dev/null || true)"
+            last_status="${result%% *}"
+            last_time="${result##* }"
+            echo "Attempt $attempt: HTTP $last_status after ${last_time}s"
+            if [ "$last_status" = "200" ] && grep -q '"ok":true' health.json; then
+              state="UP"
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep 15
+            fi
+          done
+
+          rm -f health.json
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          echo "$state" > uptime-state/state.txt
+          echo "Previous: $previous -> current: $state (HTTP $last_status in ${last_time}s)"
+          if [ "$state" = "DOWN" ]; then
+            echo "::error::Store health check failed (last HTTP $last_status at $health_url)."
+          fi
+
+      - name: Save check state
+        if: always()
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: uptime-state
+          key: uptime-state-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Send Telegram alert on status change
+        if: >-
+          (steps.health.outputs.state == 'DOWN' && steps.health.outputs.previous != 'DOWN') ||
+          (steps.health.outputs.state == 'UP' && steps.health.outputs.previous == 'DOWN')
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          STATE: ${{ steps.health.outputs.state }}
+          SITE_URL: https://stylek-store.onrender.com
+        run: |
+          set -u
+          if [ -z "${TELEGRAM_BOT_TOKEN:-}" ] || [ -z "${TELEGRAM_CHAT_ID:-}" ]; then
+            echo "Telegram secrets are not configured; skipping alert."
+            exit 0
+          fi
+          if [ "$STATE" = "DOWN" ]; then
+            message="$(printf '🔴 تنبيه: متجر ستايلك لا يستجيب الآن.\n%s\nسنرسل رسالة عند عودة الموقع.' "$SITE_URL")"
+          else
+            message="$(printf '✅ متجر ستايلك رجع يعمل بشكل طبيعي.\n%s' "$SITE_URL")"
+          fi
+          if curl -fsS --max-time 30 \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${message}" > /dev/null; then
+            echo "Telegram alert sent."
+          else
+            echo "Telegram alert failed (non-fatal)."
+          fi
+
+      - name: Fail the run while the store is down
+        if: steps.health.outputs.state != 'UP'
+        run: exit 1
