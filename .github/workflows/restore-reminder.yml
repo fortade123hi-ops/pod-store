@@ -1,0 +1,56 @@
+name: Monthly restore drill reminder
+
+# Runs on the 1st of every month at 06:00 UTC (09:00 Damascus):
+# - sends the owner a Telegram reminder with the restore-drill checklist and
+#   where to log the result in README.md.
+# Manual runs: Actions tab -> Monthly restore drill reminder -> Run workflow.
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restore-reminder
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send Telegram restore-drill reminder
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SITE_URL: https://stylek-store.onrender.com
+        run: |
+          set -u
+          if [ -z "${TELEGRAM_BOT_TOKEN:-}" ] || [ -z "${TELEGRAM_CHAT_ID:-}" ]; then
+            echo "Telegram secrets are not configured; skipping restore reminder."
+            exit 0
+          fi
+          message="$(printf '%s\n' \
+            "🗓️ تذكير: تجربة استعادة النسخة الاحتياطية الشهرية" \
+            "حان وقت التأكد من أن نسخ المتجر الاحتياطية قابلة للاستعادة فعلاً." \
+            "" \
+            "الخطوات:" \
+            "1) نزّل أحدث أرشيف مشفّر من GitHub Actions ← Encrypted nightly backup ← Artifacts." \
+            "2) تحقّق من checksum ثم فك التشفير (GPG) في مجلد مؤقت." \
+            "3) استعد public schema وauth.users/auth.identities وStorage في مشروع Supabase تجريبي (لا تلمس قاعدة الإنتاج)." \
+            "4) شغّل الموقع محلياً على قاعدة الاستعادة وتأكد من ظهور المنتجات والطلبات وصفحة /api/health." \
+            "5) سجّل النتيجة (التاريخ، الأرشيف، المدة، الملاحظات) في README ← Restore drill log." \
+            "" \
+            "⚠️ لا ترفع أي نسخة غير مشفّرة أو بيانات حقيقية إلى المستودع العام (${SITE_URL}).")"
+          if curl -fsS --max-time 30 \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${message}" \
+            --data-urlencode "disable_web_page_preview=true" > /dev/null; then
+            echo "Restore-drill reminder sent."
+          else
+            echo "Telegram reminder failed (non-fatal)."
+          fi
