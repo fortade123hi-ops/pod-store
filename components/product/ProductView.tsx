@@ -50,6 +50,12 @@ type ProductViewProps = {
   shamCashAvailable: boolean;
   /** Approved customer reviews for this product. */
   reviews: Review[];
+  /** International WhatsApp digits for the order CTA, or `null` to hide it. */
+  whatsappNumber: string | null;
+  /** Shipping fee in USD cents from store settings, or `null` if unknown. */
+  shippingFeeCents: number | null;
+  /** Free-shipping threshold in USD cents, or `null` when disabled. */
+  freeShippingThresholdCents: number | null;
 };
 
 /** Full product detail page body (server component). */
@@ -59,6 +65,9 @@ export function ProductView({
   sypRate,
   shamCashAvailable,
   reviews,
+  whatsappNumber,
+  shippingFeeCents,
+  freeShippingThresholdCents,
 }: ProductViewProps) {
   const isBlank = product.kind === "blank";
   const sizes = getProductSizes(product);
@@ -344,6 +353,15 @@ export function ProductView({
           product={product}
           sypRate={sypRate}
           shamCashAvailable={shamCashAvailable}
+          whatsappNumber={whatsappNumber}
+          productUrl={productUrl}
+          shippingFeeCents={shippingFeeCents}
+          freeShippingThresholdCents={freeShippingThresholdCents}
+          rating={
+            reviews.length > 0
+              ? { average: averageRating, count: reviews.length }
+              : null
+          }
         />
       </div>
 
@@ -430,8 +448,9 @@ export function ProductView({
       </section>
 
       <section
+        id="product-reviews"
         aria-labelledby="product-reviews-title"
-        className="mt-14 border-t border-border pt-10"
+        className="mt-14 scroll-mt-24 border-t border-border pt-10"
       >
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>

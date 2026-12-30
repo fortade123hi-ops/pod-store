@@ -6,13 +6,17 @@ import {
   BadgeCheck,
   Banknote,
   Check,
+  MessageCircle,
   Minus,
   Palette,
   Plus,
+  RotateCcw,
   Ruler,
   Shirt,
   ShoppingBag,
+  Star,
   TriangleAlert,
+  Truck,
 } from "lucide-react";
 import { PriceTag } from "@/components/catalog/PriceTag";
 import { ProductGallery } from "@/components/product/ProductGallery";
@@ -40,6 +44,8 @@ import type {
   CatalogProduct,
 } from "@/lib/catalog/types";
 import { contrastColor } from "@/lib/color";
+import { whatsappUrl } from "@/lib/constants";
+import { formatUSD } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type ProductPurchaseProps = {
@@ -48,7 +54,32 @@ type ProductPurchaseProps = {
   sypRate: number | null;
   /** Whether Sham Cash is enabled and fully configured for checkout. */
   shamCashAvailable: boolean;
+  /** International WhatsApp digits for the order CTA, or `null` to hide it. */
+  whatsappNumber: string | null;
+  /** Canonical product URL included in the WhatsApp order message. */
+  productUrl: string;
+  /** Shipping fee in USD cents from store settings, or `null` if unknown. */
+  shippingFeeCents: number | null;
+  /** Free-shipping threshold in USD cents, or `null` when disabled. */
+  freeShippingThresholdCents: number | null;
+  /** Approved rating summary, or `null` when there are no reviews yet. */
+  rating: { average: number; count: number } | null;
 };
+
+/** Short human shipping line derived from `store_settings`, or `null` if unknown. */
+function buildShippingSummary(
+  feeCents: number | null,
+  thresholdCents: number | null,
+): string | null {
+  if (feeCents == null && thresholdCents == null) return null;
+  if (feeCents != null && feeCents <= 0) return "التوصيل مجاني";
+  const parts: string[] = [];
+  if (feeCents != null) parts.push(`رسوم التوصيل ${formatUSD(feeCents)}`);
+  if (thresholdCents != null && thresholdCents > 0) {
+    parts.push(`مجانية للطلبات فوق ${formatUSD(thresholdCents)}`);
+  }
+  return parts.join(" و");
+}
 
 /** Colour-specific photo first (when present), then the shared product photos. */
 function buildGalleryImages(
@@ -86,6 +117,11 @@ export function ProductPurchase({
   product,
   sypRate,
   shamCashAvailable,
+  whatsappNumber,
+  productUrl,
+  shippingFeeCents,
+  freeShippingThresholdCents,
+  rating,
 }: ProductPurchaseProps) {
   const isBlank = product.kind === "blank";
 
@@ -149,6 +185,29 @@ export function ProductPurchase({
   const studioHref = `/studio?product=${encodeURIComponent(product.slug)}${
     colorId ? `&color=${encodeURIComponent(colorId)}` : ""
   }`;
+
+  const orderWhatsAppUrl = whatsappNumber
+    ? whatsappUrl(
+        whatsappNumber,
+        [
+          isBlank
+            ? "مرحباً! أرغب بتصميم هذه القطعة من ستايلك:"
+            : "مرحباً! أرغب بطلب هذه القطعة من ستايلك:",
+          `• ${product.title}`,
+          selectedColor ? `• اللون: ${selectedColor.name}` : null,
+          size ? `• المقاس: ${size}` : null,
+          isBlank ? null : `• الكمية: ${effectiveQuantity}`,
+          productUrl,
+        ]
+          .filter((line): line is string => Boolean(line))
+          .join("\n"),
+      )
+    : null;
+  const shippingSummary = buildShippingSummary(
+    shippingFeeCents,
+    freeShippingThresholdCents,
+  );
+  const roundedRating = rating ? Math.round(rating.average) : 0;
 
   function handleColorChange(nextColorId: string) {
     if (nextColorId === colorId) return;
@@ -243,6 +302,39 @@ export function ProductPurchase({
             <p className="mt-3 leading-8 text-muted-foreground">
               {product.description}
             </p>
+          )}
+          {rating && (
+            <a
+              href="#product-reviews"
+              className="mt-3 inline-flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 rounded-full text-sm transition-colors hover:text-foreground"
+            >
+              <span
+                role="img"
+                aria-label={`متوسط التقييم ${rating.average.toFixed(1)} من 5 نجوم`}
+                className="flex items-center gap-0.5"
+              >
+                {Array.from({ length: 5 }).map((_, index) => (
+                  <Star
+                    key={index}
+                    className={
+                      index < roundedRating
+                        ? "size-4 fill-warning text-warning"
+                        : "size-4 text-border"
+                    }
+                    aria-hidden="true"
+                  />
+                ))}
+              </span>
+              <span className="font-bold tabular-nums text-foreground">
+                {rating.average.toFixed(1)}
+              </span>
+              <span className="text-muted-foreground">
+                ({rating.count} {rating.count === 1 ? "تقييم" : "تقييمات"})
+              </span>
+              <span className="font-semibold text-brand underline decoration-brand/30 underline-offset-4">
+                اقرأ التقييمات
+              </span>
+            </a>
           )}
         </div>
 
@@ -494,18 +586,75 @@ export function ProductPurchase({
           </div>
         )}
 
+        {orderWhatsAppUrl && (
+          <div className="space-y-2">
+            <a
+              href={orderWhatsAppUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 text-sm font-bold text-white shadow-soft transition-colors hover:bg-[#1ebe5b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25D366]"
+            >
+              <MessageCircle className="size-5" aria-hidden="true" />
+              {isBlank ? "اطلب تصميمك عبر واتساب" : "اطلب عبر واتساب"}
+            </a>
+            <p className="text-center text-xs leading-6 text-muted-foreground">
+              يفتح واتساب برسالة جاهزة تتضمّن{" "}
+              {isBlank ? "القطعة واللون" : "القطعة واللون والمقاس والكمية"}.
+            </p>
+          </div>
+        )}
+
+        <div className="rounded-2xl border border-border bg-muted/40 p-4 text-sm sm:p-5">
+          <ul className="space-y-3">
+            <li className="flex items-start gap-2.5 leading-7">
+              <Truck
+                className="mt-1 size-4 shrink-0 text-brand"
+                aria-hidden="true"
+              />
+              <span className="text-muted-foreground">
+                <span className="font-bold text-foreground">التوصيل:</span>{" "}
+                داخل حلب فقط خلال أسبوع من تأكيد الطلب
+                {shippingSummary ? ` — ${shippingSummary}` : ""}.
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5 leading-7">
+              <Banknote
+                className="mt-1 size-4 shrink-0 text-brand"
+                aria-hidden="true"
+              />
+              <span className="text-muted-foreground">
+                <span className="font-bold text-foreground">الدفع:</span>{" "}
+                {shamCashAvailable
+                  ? "نقداً عند الاستلام أو شام كاش بعربون مقدّم والباقي عند الاستلام."
+                  : "نقداً عند الاستلام دون أي دفع مسبق."}
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5 leading-7">
+              <RotateCcw
+                className="mt-1 size-4 shrink-0 text-brand"
+                aria-hidden="true"
+              />
+              <span className="text-muted-foreground">
+                <span className="font-bold text-foreground">الإرجاع:</span>{" "}
+                {isBlank
+                  ? "القطع المصممة خصيصاً غير قابلة للإرجاع أو الاستبدال بعد الاستلام، باستثناء عيوب الطباعة أو التصنيع المُبلّغ عنها خلال 48 ساعة مع صور."
+                  : "القطع الجاهزة قابلة للإرجاع خلال يوم واحد وفق الشروط، والقطع المصممة خصيصاً غير قابلة للإرجاع بعد الاستلام باستثناء عيوب الطباعة أو التصنيع المُبلّغ عنها خلال 48 ساعة مع صور."}
+              </span>
+            </li>
+          </ul>
+          <Link
+            href="/terms"
+            className="mt-3 inline-flex min-h-9 items-center text-xs font-semibold text-brand underline decoration-brand/30 underline-offset-4 transition-colors hover:text-brand-hover"
+          >
+            تفاصيل الشروط والإرجاع
+          </Link>
+        </div>
+
         <ul className="grid gap-2.5 border-t border-border pt-5 text-sm text-muted-foreground sm:grid-cols-2">
-          {isBlank ? (
+          {isBlank && (
             <li className="inline-flex items-center gap-2">
               <Palette className="size-4 shrink-0 text-brand" aria-hidden="true" />
               تصميم مباشر على القطعة
-            </li>
-          ) : (
-            <li className="inline-flex items-center gap-2">
-              <Banknote className="size-4 shrink-0 text-brand" aria-hidden="true" />
-              {shamCashAvailable
-                ? "الدفع عند الاستلام أو شام كاش"
-                : "الدفع عند الاستلام"}
             </li>
           )}
           <li className="inline-flex items-center gap-2">
