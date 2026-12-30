@@ -45,6 +45,8 @@ const ACTION_LABELS: Record<string, string> = {
   "review.delete": "حذف تقييم",
   "settings.update": "تحديث إعدادات المتجر",
   "contact_message.update": "تحديث حالة رسالة تواصل",
+  "admin.mfa_enable": "تفعيل التحقق بخطوتين",
+  "admin.mfa_disable": "تعطيل التحقق بخطوتين",
 };
 
 const ENTITY_LABELS: Record<string, string> = {
@@ -57,6 +59,7 @@ const ENTITY_LABELS: Record<string, string> = {
   review: "تقييم",
   store_settings: "إعدادات المتجر",
   contact_message: "رسالة تواصل",
+  admin_user: "حساب مدير",
 };
 
 const ACTOR_LABELS: Record<string, string> = {
