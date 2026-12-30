@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      health_url:
+        description: "Health endpoint to check (leave empty for the live store)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -35,7 +40,7 @@ jobs:
       - name: Check the store health endpoint
         id: health
         env:
-          SITE_URL: https://stylek-store.onrender.com
+          HEALTH_URL: ${{ inputs.health_url || 'https://stylek-store.onrender.com/api/health' }}
         run: |
           set -u
           mkdir -p uptime-state
@@ -45,7 +50,7 @@ jobs:
           fi
           echo "previous=$previous" >> "$GITHUB_OUTPUT"
 
-          health_url="$SITE_URL/api/health"
+          health_url="$HEALTH_URL"
           state="DOWN"
           last_status="000"
           last_time="0"
