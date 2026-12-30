@@ -5,6 +5,7 @@ import { ComingSoon } from "@/components/shared/ComingSoon";
 export const metadata: Metadata = {
   title: "تسجيل الدخول",
   description: "سجّل الدخول إلى حسابك في ستايلك لمتابعة طلباتك وحفظ تصاميمك.",
+  robots: { index: false, follow: true },
 };
 
 export default function LoginPage() {
