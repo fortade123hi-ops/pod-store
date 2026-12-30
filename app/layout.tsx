@@ -1,7 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Cairo } from "next/font/google";
 import "./globals.css";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE } from "@/lib/constants";
+import { SITE_DESCRIPTION, SITE_NAME, getSiteUrl } from "@/lib/constants";
+import {
+  DEFAULT_OG_IMAGE,
+  DEFAULT_SITE_TITLE,
+  buildTwitterCard,
+} from "@/lib/seo";
 
 const cairo = Cairo({
   subsets: ["arabic", "latin"],
@@ -9,8 +14,8 @@ const cairo = Cairo({
   display: "swap",
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-const defaultTitle = `${SITE_NAME} | ${SITE_TAGLINE}`;
+const siteUrl = getSiteUrl();
+const defaultTitle = DEFAULT_SITE_TITLE;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -26,13 +31,12 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     title: defaultTitle,
     description: SITE_DESCRIPTION,
-    url: "/",
+    images: [DEFAULT_OG_IMAGE],
   },
-  twitter: {
-    card: "summary_large_image",
+  twitter: buildTwitterCard({
     title: defaultTitle,
     description: SITE_DESCRIPTION,
-  },
+  }),
   robots: {
     index: true,
     follow: true,
