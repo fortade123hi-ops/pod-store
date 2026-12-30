@@ -3,11 +3,26 @@ import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { getCatalog } from "@/lib/catalog/queries";
 import { isShamCashConfigured } from "@/lib/checkout/sham-cash";
+import { SITE_NAME } from "@/lib/constants";
+import { buildOpenGraph, buildTwitterCard } from "@/lib/seo";
+
+const PRIVACY_TITLE = "سياسة الخصوصية";
+const PRIVACY_DESCRIPTION =
+  "تعرّف على البيانات التي يجمعها متجر ستايلك في حلب، وكيف نستخدمها ونحميها عند الطلب أو استخدام استوديو التصميم، وحقوقك في الاطلاع عليها وحذفها.";
 
 export const metadata: Metadata = {
-  title: "سياسة الخصوصية",
-  description:
-    "تعرّف على البيانات التي يجمعها متجر ستايلك في حلب، وكيف نستخدمها ونحميها عند الطلب أو استخدام استوديو التصميم، وحقوقك في الاطلاع عليها وحذفها.",
+  title: PRIVACY_TITLE,
+  description: PRIVACY_DESCRIPTION,
+  alternates: { canonical: "/privacy" },
+  openGraph: buildOpenGraph({
+    title: `${PRIVACY_TITLE} | ${SITE_NAME}`,
+    description: PRIVACY_DESCRIPTION,
+    path: "/privacy",
+  }),
+  twitter: buildTwitterCard({
+    title: `${PRIVACY_TITLE} | ${SITE_NAME}`,
+    description: PRIVACY_DESCRIPTION,
+  }),
 };
 
 const PAYMENT_BODY_COD =
