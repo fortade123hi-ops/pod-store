@@ -11,6 +11,7 @@ import { isShamCashConfigured } from "@/lib/checkout/sham-cash";
 import { SITE_NAME } from "@/lib/constants";
 import { formatUSD } from "@/lib/format";
 import { getApprovedProductReviews } from "@/lib/reviews/queries";
+import { buildOpenGraph, buildTwitterCard } from "@/lib/seo";
 
 /**
  * Placeholder param used when the catalog is empty or Supabase is not
@@ -59,26 +60,23 @@ export async function generateMetadata({
   const imageUrl = getCardImage(product)?.url ?? null;
   const fullTitle = `${product.title} | ${SITE_NAME}`;
   const canonicalPath = `/product/${product.slug}`;
+  const socialImage = imageUrl ? { url: imageUrl, alt: product.title } : null;
 
   return {
     title: product.title,
     description,
     alternates: { canonical: canonicalPath },
-    openGraph: {
-      type: "website",
-      locale: "ar_SY",
-      siteName: SITE_NAME,
+    openGraph: buildOpenGraph({
       title: fullTitle,
       description,
-      url: canonicalPath,
-      images: imageUrl ? [{ url: imageUrl, alt: product.title }] : undefined,
-    },
-    twitter: {
-      card: "summary_large_image",
+      path: canonicalPath,
+      image: socialImage,
+    }),
+    twitter: buildTwitterCard({
       title: fullTitle,
       description,
-      images: imageUrl ? [imageUrl] : undefined,
-    },
+      image: socialImage,
+    }),
   };
 }
 
