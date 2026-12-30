@@ -276,7 +276,7 @@ export default async function HomePage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <article className="flex flex-col justify-between gap-8 rounded-[2rem] bg-foreground p-8 text-background sm:p-10">
               <div className="space-y-3">
-                <span className="inline-flex rounded-full bg-brand/20 px-3 py-1 text-xs font-bold text-brand">
+                <span className="inline-flex rounded-full bg-brand/20 px-3 py-1 text-xs font-bold text-brand-soft">
                   صمّم بنفسك
                 </span>
                 <h3 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
