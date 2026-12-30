@@ -12,21 +12,25 @@ import { displaySypRate } from "@/lib/catalog/selectors";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/constants";
 import { getDesignableProducts } from "@/lib/studio/selectors";
 import { getActiveStudioPatterns } from "@/lib/studio/patterns";
+import { buildOpenGraph, buildTwitterCard } from "@/lib/seo";
+
+const STUDIO_TITLE = "استوديو التصميم";
+const STUDIO_DESCRIPTION =
+  "اختر القطعة واللون، ارفع صورتك، أضف نصوصك، وشاهد تصميمك على معاينة حية قبل الطلب.";
 
 export const metadata: Metadata = {
-  title: "استوديو التصميم",
-  description:
-    "اختر القطعة واللون، ارفع صورتك، أضف نصوصك، وشاهد تصميمك على معاينة حية قبل الطلب.",
+  title: STUDIO_TITLE,
+  description: STUDIO_DESCRIPTION,
   alternates: { canonical: "/studio" },
-  openGraph: {
-    type: "website",
-    locale: "ar_SY",
-    siteName: SITE_NAME,
-    title: `استوديو التصميم | ${SITE_NAME}`,
-    description:
-      "اختر القطعة واللون، ارفع صورتك، أضف نصوصك، وشاهد تصميمك على معاينة حية قبل الطلب.",
-    url: "/studio",
-  },
+  openGraph: buildOpenGraph({
+    title: `${STUDIO_TITLE} | ${SITE_NAME}`,
+    description: STUDIO_DESCRIPTION,
+    path: "/studio",
+  }),
+  twitter: buildTwitterCard({
+    title: `${STUDIO_TITLE} | ${SITE_NAME}`,
+    description: STUDIO_DESCRIPTION,
+  }),
 };
 
 /**
