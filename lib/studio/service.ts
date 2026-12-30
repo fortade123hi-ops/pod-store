@@ -11,9 +11,9 @@ import {
   countLayersInState,
   createStudioId,
   getPreviewSide,
-  persistedCanvasStateSchema,
   serializeCanvasState,
 } from "@/lib/studio/canvas";
+import { persistedCanvasStateSchema } from "@/lib/studio/schema";
 import {
   DESIGN_ASSETS_BUCKET,
   DESIGN_PREVIEWS_BUCKET,
