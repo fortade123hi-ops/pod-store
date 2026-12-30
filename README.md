@@ -230,6 +230,21 @@ The table has RLS enabled and no `anon`/`authenticated` privileges (service role
 - **Alerts:** when the status changes UP → DOWN or DOWN → UP, the workflow sends an Arabic Telegram message to `TELEGRAM_CHAT_ID` via `TELEGRAM_BOT_TOKEN`. Add both as GitHub repository secrets (*Settings → Secrets and variables → Actions*) with the same values as the Render env vars. If they are missing the check still runs and a DOWN run fails (visible in the Actions tab and GitHub notifications); it just skips Telegram.
 - **Status memory:** the last UP/DOWN state is kept in a tiny GitHub Actions cache entry (`uptime-state-*`). If the cache is evicted, the next run starts from `UNKNOWN` and only alerts if the site is down.
 
+### SEO, link sharing & structured data
+
+All absolute URLs come from `NEXT_PUBLIC_SITE_URL` (helper `getSiteUrl()` in `lib/constants.ts`, shared builders in `lib/seo.ts`), so metadata, sitemap and JSON-LD stay on the live origin.
+
+| Piece | Where | Notes |
+| --- | --- | --- |
+| `robots.txt` | `app/robots.ts` | Allows the storefront; disallows `/admin`, `/api/`, `/cart`, `/checkout`, `/login`, `/track`; points to the sitemap. |
+| `sitemap.xml` | `app/sitemap.ts` | Static pages + every active product, cached (`"use cache"`, `cacheLife("hours")`) with the catalog tag so publishing a product refreshes it. |
+| Web manifest + icons | `app/manifest.ts`, `public/icons/*`, `app/apple-icon.png` | Arabic RTL install metadata, PNG 192/512 + maskable 512 icons and a 180×180 Apple touch icon. |
+| Social share image | `public/og-image.png` | Static 1200×630 branded card with the Arabic tagline (Cairo font), used as the Open Graph/Twitter image fallback on every page. Product pages use the product photo when one exists. |
+| Page metadata | `app/layout.tsx` + each storefront `page.tsx` | Canonical URL per public page, per-page Open Graph/Twitter tags, `noindex` on cart, checkout, login, track-related private pages and the whole admin area. |
+| JSON-LD | `app/(storefront)/layout.tsx`, `components/product/ProductView.tsx` | `Organization` + `WebSite` graph site-wide, `Product` (price, availability, approved reviews/ratings) and `BreadcrumbList` on product pages — serialised with `serializeJsonLd()` to prevent script breakout. |
+
+Run `npx tsc --noEmit`, `npm run lint` and `npm run build`, then confirm the build route table lists `/robots.txt`, `/sitemap.xml`, `/manifest.webmanifest` and `/apple-icon.png`.
+
 ---
 
 ## MCP server (manage the store from AI apps)
