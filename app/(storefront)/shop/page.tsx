@@ -14,12 +14,26 @@ import {
 } from "@/lib/catalog/filters";
 import { getCatalog } from "@/lib/catalog/queries";
 import { displaySypRate } from "@/lib/catalog/selectors";
+import { SITE_NAME } from "@/lib/constants";
+import { buildOpenGraph, buildTwitterCard } from "@/lib/seo";
+
+const SHOP_TITLE = "المتجر";
+const SHOP_DESCRIPTION =
+  "تسوّق التيشيرتات والهوديات الجاهزة من ستايلك بألوان ومقاسات متعددة، أو اختر قطعة فارغة لتصميمها بنفسك.";
 
 export const metadata: Metadata = {
-  title: "المتجر",
-  description:
-    "تسوّق التيشيرتات والهوديات الجاهزة من ستايلك بألوان ومقاسات متعددة، أو اختر قطعة فارغة لتصميمها بنفسك.",
+  title: SHOP_TITLE,
+  description: SHOP_DESCRIPTION,
   alternates: { canonical: "/shop" },
+  openGraph: buildOpenGraph({
+    title: `${SHOP_TITLE} | ${SITE_NAME}`,
+    description: SHOP_DESCRIPTION,
+    path: "/shop",
+  }),
+  twitter: buildTwitterCard({
+    title: `${SHOP_TITLE} | ${SITE_NAME}`,
+    description: SHOP_DESCRIPTION,
+  }),
 };
 
 const SHOP_PAGE_SIZE = 12;
