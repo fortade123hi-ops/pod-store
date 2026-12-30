@@ -98,6 +98,26 @@ export const adminLoginSchema = z.object({
     .max(200, "كلمة المرور أطول من المسموح."),
 });
 
+/** 6-digit TOTP code; accepts Arabic-Indic digits, spaces and dashes. */
+export const mfaCodeSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .transform((value) => toLatinDigits(value).replace(/[\s-]+/g, ""))
+    .refine(
+      (value) => /^\d{6}$/.test(value),
+      "يرجى إدخال رمز التحقق المكوّن من 6 أرقام.",
+    ),
+});
+
+export const mfaFactorIdSchema = z
+  .string()
+  .trim()
+  .regex(
+    /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/,
+    "معرّف عامل التحقق غير صالح.",
+  );
+
 /* ------------------------------------------------------------------ */
 /* Products                                                            */
 /* ------------------------------------------------------------------ */
