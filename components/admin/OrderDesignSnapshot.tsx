@@ -1,6 +1,6 @@
 import { ImageIcon, Type } from "lucide-react";
 import { formatFileSize } from "@/lib/studio/format";
-import { persistedCanvasStateSchema } from "@/lib/studio/canvas";
+import { persistedCanvasStateSchema } from "@/lib/studio/schema";
 import { QUALITY_LABELS, SIDE_LABELS } from "@/lib/studio/constants";
 import { describeDpi } from "@/lib/studio/quality";
 import type { Json } from "@/types/database";
