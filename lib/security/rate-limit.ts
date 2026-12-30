@@ -53,6 +53,11 @@ export const RATE_LIMIT_RULES = {
     limit: 20,
     windowSeconds: 10 * 60,
   },
+  analyticsIp: {
+    bucket: "analytics_ip",
+    limit: 240,
+    windowSeconds: 60,
+  },
 } as const satisfies Record<string, Rule>;
 
 /** User-facing Arabic messages for rate-limited server actions. */
@@ -265,6 +270,22 @@ export async function checkReportAuthFailureRateLimit(
   return enforce([
     {
       rule: RATE_LIMIT_RULES.reportAuthFailureIp,
+      scope: "ip",
+      value: getClientIpFromHeaders(headerList),
+    },
+  ]);
+}
+
+/**
+ * Best-effort limit on anonymous analytics ingestion per client IP. Fails open
+ * like every other check so analytics can never take the storefront down.
+ */
+export async function checkAnalyticsRateLimit(
+  headerList: Headers,
+): Promise<RateLimitOutcome> {
+  return enforce([
+    {
+      rule: RATE_LIMIT_RULES.analyticsIp,
       scope: "ip",
       value: getClientIpFromHeaders(headerList),
     },
