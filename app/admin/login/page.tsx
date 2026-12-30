@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AdminLoginForm } from "@/components/admin/AdminLoginForm";
-import { getAdminUser } from "@/lib/admin/auth";
+import { getAdminLoginContext } from "@/lib/admin/auth";
 
 export const metadata: Metadata = {
   title: "تسجيل دخول المدير",
@@ -25,11 +25,17 @@ function LoginFallback() {
   );
 }
 
-/** Redirects already-authenticated admins straight to the dashboard. */
+/**
+ * Redirects already-authenticated admins straight to the dashboard; an admin
+ * session that still needs the second factor sees the MFA step instead.
+ */
 async function LoginGate() {
-  const admin = await getAdminUser();
-  if (admin) redirect("/admin");
-  return <AdminLoginForm />;
+  const context = await getAdminLoginContext();
+  if (context.status === "authenticated") redirect("/admin");
+  if (context.status === "mfa_pending") {
+    return <AdminLoginForm key="mfa" initialMfaEmail={context.email} />;
+  }
+  return <AdminLoginForm key="credentials" />;
 }
 
 export default function AdminLoginPage() {
