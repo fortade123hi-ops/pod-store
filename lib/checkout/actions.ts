@@ -1,6 +1,8 @@
 "use server";
 
 import { updateTag } from "next/cache";
+import { recordOrderPlacedEvent } from "@/lib/analytics/server";
+import { ANALYTICS_ID_PATTERN } from "@/lib/analytics/shared";
 import { CATALOG_CACHE_TAG, getCatalog } from "@/lib/catalog/queries";
 import { describePlaceOrderError } from "@/lib/checkout/errors";
 import { getCheckoutProvider } from "@/lib/checkout/providers";
@@ -130,6 +132,30 @@ export async function placeOrderAction(
   // Best-effort instant Telegram alert after the response is sent; never
   // throws or blocks checkout.
   runAfterResponse(() => notifyNewOrder(result.order.id));
+
+  // Server-authoritative funnel step: anonymous `order_placed` event written
+  // only after `place_order` succeeded (idempotent per order, never throws).
+  const visitorId = readString(formData, "analytics_visitor_id").trim();
+  const sessionId = readString(formData, "analytics_session_id").trim();
+  if (
+    ANALYTICS_ID_PATTERN.test(visitorId) &&
+    ANALYTICS_ID_PATTERN.test(sessionId)
+  ) {
+    const totalQuantity = linesResult.lines.reduce(
+      (sum, line) => sum + line.quantity,
+      0,
+    );
+    const analyticsInput = {
+      orderId: result.order.id,
+      visitorId,
+      sessionId,
+      totalCents: Math.min(10_000_000, Math.max(0, Math.round(result.order.total))),
+      quantity: Math.min(1000, Math.max(1, Math.round(totalQuantity))),
+    };
+    runAfterResponse(async () => {
+      await recordOrderPlacedEvent(analyticsInput);
+    });
+  }
 
   return {
     status: "success",
