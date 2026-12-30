@@ -257,6 +257,12 @@ First-party, cookieless analytics with **no personal data and no third-party scr
 
 Apply `supabase/migrations/0012_analytics_events.sql` in the Supabase SQL editor before deploying the code that uses it.
 
+### Conversion & trust on product pages
+
+- **WhatsApp order button:** `components/product/ProductPurchase.tsx` shows a WhatsApp CTA beside the buy button (for both ready-made and designable products) with a prefilled message including the product title, selected colour/size/quantity and canonical product URL. The number comes from `store_settings.whatsapp_number` via `getSupportWhatsAppNumber()` with `NEXT_PUBLIC_WHATSAPP_NUMBER` as fallback; the button is hidden when neither is configured.
+- **Delivery, payment & returns summary:** a compact card under the buy button states Aleppo-only delivery within 7 days, shipping fee / free-shipping threshold derived live from `store_settings`, cash on delivery, and the returns rule (ready-made 1 day, custom non-returnable after receipt except defects reported within 48 hours with photos), linking to `/terms`.
+- **Reviews & ratings:** approved reviews remain in the `#product-reviews` section with average rating; when reviews exist, a star summary near the title links to that section and feeds `aggregateRating` / `Review` JSON-LD. Related products stay in «قد يعجبك أيضاً».
+
 ---
 
 ## MCP server (manage the store from AI apps)
